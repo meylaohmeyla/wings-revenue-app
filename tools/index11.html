@@ -140,7 +140,7 @@ const $=s=>document.querySelector(s);
 const MET=[
  {k:'rev',n:'Room revenue (RM)',f:0},{k:'fb',n:'F&B revenue (RM)',f:0},{k:'tot',n:'Total revenue: Room + F&B (RM)',f:0},
  {k:'arr',n:'ARR (RM)',f:2},{k:'rn',n:'Total room nights',f:0},{k:'occ',n:'Occupancy',pct:true}];
-const TABS=[['drer','DRER Dashboard'],['ratings','Online Ratings'],['nat','Nationalities'],['comparison','Comparison'],['history','History'],['hist3','Nov–Jan 3 Years'],['graphs','Graphs'],['pickup','Pick-up'],['dem','📈 Demand & Close'],['ota','OTA Pick-up'],['lead','Lead Time'],['promo','🎁 Promotions'],['info','🏨 Hotel Info'],['year','Year Report'],['reports','Reports'],['quotation','Quotation']];
+const TABS=[['drer','DRER Dashboard'],['dem','📈 Demand & Close'],['ratings','Online Ratings'],['nat','Nationalities'],['comparison','Comparison'],['history','History'],['hist3','Nov–Jan 3 Years'],['graphs','Graphs'],['pickup','Pick-up'],['ota','OTA Pick-up'],['lead','Lead Time'],['promo','🎁 Promotions'],['info','🏨 Hotel Info'],['year','Year Report'],['reports','Reports'],['quotation','Quotation']];
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 let db=null,logs=[],ready=false,loadErr=null,canWrite=true,canExport=true,settings={},results=[],confirmDel=null,charts=[];
 let tab=(location.hash||'#drer').slice(1);if(!TABS.some(t=>t[0]===tab))tab='drer';
