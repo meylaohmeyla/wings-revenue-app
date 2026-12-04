@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse the Lighthouse 'Morning Rateshopping Report' xlsx (bookingdotcom_bar_los1_2guests) into a tracker doc.
+"""Parse the Lighthouse 'Morning Rateshopping Report' xlsx. Use the `..._bookingdotcom_lowest_los1_2guests.xlsx` attachment (lowest rate, all hotels incl. Wings); the bar_ file also works (basis 'flex') into a tracker doc.
 usage: parse_rates.py <xlsx> <report_date YYYY-MM-DD> <out.json>
 Doc id to use in the tracker db collection `lh`: rs_<report_date>"""
 import sys, json, openpyxl
@@ -23,6 +23,8 @@ for r in rt.iter_rows(min_row=6, values_only=True):
                  o[10], o[11], [num(v) for v in r[5:13]]])
 # row = [date, own flex rate, median flex compset, median short-term-rental rate, market demand 0-1,
 #        short-term-rental OTB occ, Booking.com ranking text, holidays, events, [rates of Wings + 7 compset hotels]]
-doc = {'rep': rep, 'kind': 'rs', 'hotels': names, 'rows': rows}
+title = str(wb['Overview']['D1'].value or '')
+basis = 'lowest' if 'Lowest' in title else 'flex'
+doc = {'rep': rep, 'kind': 'rs', 'basis': basis, 'hotels': names, 'rows': rows}
 json.dump(doc, open(out, 'w'), separators=(',', ':'))
 print(len(rows), 'days', names)
