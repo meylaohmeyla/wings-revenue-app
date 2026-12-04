@@ -1,7 +1,7 @@
 import json,glob,os,sys
 stamp=sys.argv[1]
 col=lambda c:[json.load(open(f)) for f in sorted(glob.glob('live/'+c+'/*.json'))]
-snap={'logs':col('logs'),'drer':col('drer'),'mgr':col('mgr'),'ota':{os.path.basename(f)[:-5]:json.load(open(f)) for f in sorted(glob.glob('live/ota/*.json'))},'settings':{'base':'2026-11-18'},'refrat':json.load(open('live/settings/refratings.json')),'lh':col('lh'),'daily':[x for x in col('daily') if x['rep']==max(y['rep'] for y in col('daily'))]}
+snap={'logs':col('logs'),'drer':col('drer'),'mgr':col('mgr'),'ota':{os.path.basename(f)[:-5]:json.load(open(f)) for f in sorted(glob.glob('live/ota/*.json'))},'settings':{'base':'2026-11-18'},'refrat':json.load(open('live/settings/refratings.json')),'lh':col('lh'),'daily':(lambda D:[x for x in D if x['rep']==max(y['rep'] for y in D)])(col('daily'))}
 print({k:len(v) for k,v in snap.items()})
 s=open('index11.html').read()
 a="['reports','Reports'],['quotation','Quotation']";assert a in s;s=s.replace(a,"['reports','Reports']")
