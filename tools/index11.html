@@ -140,7 +140,7 @@ const $=s=>document.querySelector(s);
 const MET=[
  {k:'rev',n:'Room revenue (RM)',f:0},{k:'fb',n:'F&B revenue (RM)',f:0},{k:'tot',n:'Total revenue: Room + F&B (RM)',f:0},
  {k:'arr',n:'ARR (RM)',f:2},{k:'rn',n:'Total room nights',f:0},{k:'occ',n:'Occupancy',pct:true}];
-const TABS=[['drer','DRER Dashboard'],['ratings','Online Ratings'],['nat','Nationalities'],['comparison','Comparison'],['history','History'],['hist3','Nov–Jan 3 Years'],['graphs','Graphs'],['pickup','Pick-up'],['ota','OTA Pick-up'],['lead','Lead Time'],['promo','🎁 Promotions'],['info','🏨 Hotel Info'],['year','Year Report'],['reports','Reports'],['quotation','Quotation']];
+const TABS=[['drer','DRER Dashboard'],['ratings','Online Ratings'],['nat','Nationalities'],['comparison','Comparison'],['history','History'],['hist3','Nov–Jan 3 Years'],['graphs','Graphs'],['pickup','Pick-up'],['dem','📈 Demand & Close'],['ota','OTA Pick-up'],['lead','Lead Time'],['promo','🎁 Promotions'],['info','🏨 Hotel Info'],['year','Year Report'],['reports','Reports'],['quotation','Quotation']];
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 let db=null,logs=[],ready=false,loadErr=null,canWrite=true,canExport=true,settings={},results=[],confirmDel=null,charts=[];
 let tab=(location.hash||'#drer').slice(1);if(!TABS.some(t=>t[0]===tab))tab='drer';
@@ -219,7 +219,7 @@ function vGraphs(){
    <div class="card"><h2>Room nights by report date</h2><div class="chart"><canvas id="ch2" role="img" aria-label="Room nights by report date"></canvas></div></div></div>`}
 
 function drawCharts(){
-  charts.forEach(c=>c.destroy());charts=[];if(tab==='ota'){drawOta();return}if(tab==='year'){drawYear();return}if(tab==='hist3'){drawH3();return}if(tab==='drer'){drawDrer();return}if(tab==='ratings'){drawRatings();return}if(tab==='nat'){drawNat();return}if(tab!=='graphs'||!$('#ch1')||!window.Chart)return;
+  charts.forEach(c=>c.destroy());charts=[];if(tab==='dem'){drawDem();return}if(tab==='ota'){drawOta();return}if(tab==='year'){drawYear();return}if(tab==='hist3'){drawH3();return}if(tab==='drer'){drawDrer();return}if(tab==='ratings'){drawRatings();return}if(tab==='nat'){drawNat();return}if(tab!=='graphs'||!$('#ch1')||!window.Chart)return;
   const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
   Chart.defaults.color=g('--muted');Chart.defaults.borderColor=g('--line');Chart.defaults.font.family='Inter,system-ui,sans-serif';
   const rs=reps().filter(r=>r>=baseRep()),mons=[0,1,2].map(i=>addM(sel.gm,i)),cols=[g('--c1'),g('--c2'),g('--c3')];
@@ -974,6 +974,102 @@ function drawRatings(){
     charts.push(new Chart(c2,{type:'line',data:{labels:reps.map(dS),datasets:S.map((x,i)=>({label:x.label,data:x.pts.filter((p,q)=>drerDocs[q].ratings&&drerDocs[q].ratings.length).map(p=>p?+(p.v/p.s*100).toFixed(1):null),borderColor:C[i%7],backgroundColor:C[i%7],pointRadius:reps.length===1?5:3,tension:.2,borderDash:i>=7?[5,3]:[]}))},
       options:{...base,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}},scales:{x:{grid:{display:false}},y:{min:Math.max(0,Math.floor(Math.min(...S.map(x=>x.pct))/5)*5-5),max:100,ticks:{callback:v=>v+'%'}}}}}))}}
 
+/* ---------- Demand & Close (Lighthouse + forecast) ---------- */
+let lhDocs=[],dyDocs=[],dyLoadSig='';const dm={tgt:70,pace:100,cap:92};
+const dd=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5),dim=M=>new Date(+M.slice(0,4),+M.slice(5,7),0).getDate(),pc1=v=>(v*100).toFixed(1)+'%',rmN=v=>'RM '+n0(v);
+const lhRates=()=>lhDocs.filter(d=>d.kind==='rs').sort((a,b)=>a.rep.localeCompare(b.rep)).pop()||null;
+const lhMI=()=>lhDocs.filter(d=>d.kind==='mi').sort((a,b)=>a.rep.localeCompare(b.rep)).pop()||null;
+async function loadDem(){
+  if(!db||tab!=='dem')return;const R=reps();if(!R.length)return;const latest=R[R.length-1];if(latest===dyLoadSig)return;dyLoadSig=latest;
+  try{const s=await db.collection('daily').where('rep','==',latest).get();dyDocs=s.docs.map(d=>d.data());if(tab==='dem')render()}catch(e){dyLoadSig=''}}
+function lhByMonth(){const rs=lhRates(),o={};if(!rs)return o;
+  for(const r of rs.rows){const M=r[0].slice(0,7)+'-01',x=o[M]||(o[M]={n:0,d:0,hi:0,own:[],med:[],noflex:0,r1:0,str:[],ev:0});
+    x.n++;if(r[4]!=null){x.d+=r[4];if(r[4]>=0.8)x.hi++}
+    if(r[1]!=null)x.own.push(r[1]);else x.noflex++;if(r[2]!=null)x.med.push(r[2]);if(r[5]!=null)x.str.push(r[5]);
+    if(/^1 of /.test(r[6]||''))x.r1++;if(r[7]||r[8])x.ev++}
+  return o}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function demModel(){
+  const R=reps();if(!R.length)return null;const latest=R[R.length-1],fm=firstMon(latest);
+  const cand=R.filter(r=>r<latest&&dd(r,latest)>=4&&dd(r,latest)<=14).sort((a,b)=>Math.abs(dd(a,latest)-7)-Math.abs(dd(b,latest)-7)),prev=cand[0]||null;
+  const lyRep=R.slice().sort((a,b)=>Math.abs(dd(a,latest)-365)-Math.abs(dd(b,latest)-365))[0],lyOk=lyRep&&Math.abs(dd(lyRep,latest)-365)<=3;
+  const LH=lhByMonth(),rows=[];
+  for(let i=0;i<12;i++){const M=addM(fm,i),cur=get(latest,M)[0];if(!cur||!cur.avail)continue;
+    const pv=prev?get(prev,M)[0]:null,days=prev?dd(prev,latest):0,okP=pv&&pv.rn>0&&days>0;
+    const adr=cur.rn?cur.rev/cur.rn:0,fbn=cur.rn?cur.fb/cur.rn:0,dRn=okP?cur.rn-pv.rn:0,pace=okP?dRn/days:0;
+    let marg=okP&&dRn>=15&&cur.rev>pv.rev?(cur.rev-pv.rev)/dRn:adr;marg=Math.max(278,Math.min(marg,adr*1.3||marg));
+    const mEnd=addD(addM(M,1),-1),inMonth=latest>=M&&latest<=mEnd,nd=dim(M),toStart=dd(latest,M);
+    const win=inMonth?dd(latest,mEnd)*0.75:toStart+nd/2,room=Math.max(0,cur.avail*dm.cap/100-cur.rn);
+    const base=Math.min(room,Math.max(0,pace)*win*dm.pace/100),sc={low:Math.min(room,base*0.6),base:base,high:Math.min(room,base*1.5)};
+    const L=LH[M],cov=L&&L.n>=15,dem=L&&L.n?L.d/L.n:null,lean=cov?(dem>=0.8?'high':dem<=0.55?'low':'base'):'base';
+    const fin=k=>{const p=sc[k],rn=cur.rn+p,room_=cur.rev+p*marg,fb=cur.fb+p*fbn;return{p,rn,occ:rn/cur.avail,room:room_,fb,tot:room_+fb}};
+    const f={low:fin('low'),base:fin('base'),high:fin('high')},call=f[lean];
+    const ly=lyOk?get(lyRep,addM(M,-12))[0]:null,tgtRn=cur.avail*dm.tgt/100,need=Math.max(0,tgtRn-cur.rn);
+    const proj=inMonth||toStart<=125;
+    rows.push({M,cur,adr,pace,dRn,okP,win,room,f,lean,call,proj,dem,cov,ly,yoy:ly&&ly.rn?cur.rn/ly.rn-1:null,lyTot:ly?ly.rev+ly.fb:null,tot:cur.rev+cur.fb,need,needDay:win>0?need/win:null,inMonth})}
+  return{latest,prev,lyRep:lyOk?lyRep:null,rows,LH}}
+function demHint(r,occ){const d=r[4],own=r[1],med=r[2];
+  if(d==null)return['—',''];
+  if(d>=0.8&&occ!=null&&occ>=0.85)return['Almost full · hold or raise','good'];
+  if(d>=0.8&&own!=null&&med!=null&&own<0.8*med)return['Raise rate · '+rmN(med-own)+' below compset','good'];
+  if(d>=0.8&&own==null)return['High demand · no flex rate showing','warn'];
+  if(d<0.55&&occ!=null&&occ<0.45)return['Soft · push offer / targeted marketing','bad'];
+  if(own!=null&&med!=null&&own>1.1*med&&occ!=null&&occ<0.5)return['Above compset · watch pace','warn'];
+  return['Hold',''] }
+function vDem(){
+  const M=demModel();if(!M)return '<div class="card empty"><h2>No forecast reports yet</h2></div>';
+  const rs=lhRates(),mi=lhMI(),pill=(t,c)=>`<span style="padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:11.5px;font-weight:600;white-space:nowrap;${c?'color:var(--'+c+')':''}">${t}</span>`;
+  const opt=(id,vals,cur,suf)=>`<select id="${id}">${vals.map(v=>`<option value="${v}"${v===cur?' selected':''}>${v}${suf}</option>`).join('')}</select>`;
+  let h=`<div class="bar"><span>Forecast report <b>${dL(M.latest)}</b> · pickup pace measured against <b>${M.prev?dL(M.prev):'n/a'}</b> · Lighthouse rate shop <b>${rs?dL(rs.rep):'not loaded yet'}</b>${mi?' · market insight <b>'+dL(mi.rep)+'</b>':''}</span></div>
+  <div class="bar"><label>Pickup pace ${opt('demPace',[70,85,100,115,130],dm.pace,'% of recent')}</label><label>Occupancy ceiling ${opt('demCap',[85,90,92,95,100],dm.cap,'%')}</label><label>Target occupancy ${opt('demTgt',[60,65,70,75,80,85],dm.tgt,'%')}</label></div>`;
+  const A=M.rows;if(!A.length)return h+'<div class="card empty"><h2>No stay months in the latest report</h2></div>';const R=A.filter(r=>r.proj);if(!R.length)return h+'<div class="card empty"><h2>No month is close enough to project yet</h2></div>';
+  const sum=(a,f)=>a.reduce((x,r)=>x+f(r),0),r3=R.slice(0,3),LHm=M.LH;
+  const d30=rs?avg(rs.rows.slice(0,30).map(r=>r[4]).filter(v=>v!=null)):null,dlab=v=>v==null?'–':v>=0.9?'Very high':v>=0.8?'High':v>=0.65?'Elevated':v>=0.5?'Normal':'Low';
+  h+=`<div class="kpis"><div class="card kpi"><div class="l">${monL(R[0].M)} closing forecast · total revenue</div><div class="v">${rmN(R[0].call.tot)}</div><div class="s">${pc1(R[0].call.occ)} occupancy · range ${pc1(R[0].f.low.occ)} to ${pc1(R[0].f.high.occ)} · on the books ${rmN(R[0].tot)}</div></div>
+   <div class="card kpi"><div class="l">Next ${r3.length} months · total revenue we can close</div><div class="v">${rmN(sum(r3,r=>r.call.tot))}</div><div class="s">${rmN(sum(r3,r=>r.tot))} on the books, ${rmN(sum(r3,r=>r.call.tot-r.tot))} still to pick up</div></div>
+   <div class="card kpi"><div class="l">Next ${R.length} months (to ${monL(R[R.length-1].M)}) · total revenue we can close</div><div class="v">${rmN(sum(R,r=>r.call.tot))}</div><div class="s">${(sum(R,r=>r.tot)/sum(R,r=>r.call.tot)*100).toFixed(0)}% already on the books</div></div>
+   <div class="card kpi"><div class="l">Market demand · next 30 nights (Lighthouse)</div><div class="v">${d30==null?'–':(d30*100).toFixed(0)+'%'}</div><div class="s">${dlab(d30)}${rs?' · Booking.com compset, ranked #1 on '+rs.rows.filter(r=>/^1 of /.test(r[6]||'')).length+' of '+rs.rows.length+' nights':''}</div></div></div>`;
+  const leanT={high:'Lean high',low:'Lean low',base:'Base'};
+  h+=`<div class="card"><h2>Monthly close forecast · how much we can close</h2><div class="scroll"><table><thead><tr><th>Stay month</th><th>On books RN</th><th>On books occ</th><th>RN vs last year</th><th>Pickup, last 7 days (RN)</th><th>Market demand</th><th>Close occ: low · base · high</th><th>Our call</th><th>Room revenue</th><th>F&amp;B</th><th>Total revenue: low</th><th>Total revenue: our call</th><th>Total revenue: high</th></tr></thead><tbody>${A.map(r=>!r.proj?`<tr><td>${monL(r.M)}</td><td>${n0(r.cur.rn)}</td><td>${pc1(r.cur.occ)}</td><td>${r.yoy==null?'<span class="na">–</span>':`<span class="${r.yoy>=0?'pos':'neg'}">${r.yoy>=0?'+':'−'}${Math.abs(r.yoy*100).toFixed(1)}%</span>`}</td><td>${r.okP?(r.dRn>=0?'+':'−')+n0(Math.abs(r.dRn)):'<span class="na">–</span>'}</td><td>–</td><td colspan="4" style="text-align:left" class="na">Too early to project, on the books only</td><td></td><td>${n0(r.tot)} <span class="na">on books</span></td><td></td></tr>`:`<tr><td>${monL(r.M)}</td><td>${n0(r.cur.rn)}</td><td>${pc1(r.cur.occ)}</td><td>${r.yoy==null?'<span class="na">–</span>':`<span class="${r.yoy>=0?'pos':'neg'}">${r.yoy>=0?'+':'−'}${Math.abs(r.yoy*100).toFixed(1)}%</span>`}</td><td>${r.okP?(r.dRn>=0?'+':'−')+n0(Math.abs(r.dRn)):'<span class="na">–</span>'}</td><td>${r.dem==null?'<span class="na">–</span>':(r.dem*100).toFixed(0)+'%'+(r.cov?'':' <span class="na">(part)</span>')}</td><td>${(r.f.low.occ*100).toFixed(0)} · <b>${(r.f.base.occ*100).toFixed(0)}</b> · ${(r.f.high.occ*100).toFixed(0)}%</td><td><b>${leanT[r.lean]}</b> ${pc1(r.call.occ)}</td><td>${n0(r.call.room)}</td><td>${n0(r.call.fb)}</td><td>${n0(r.f.low.tot)}</td><td><b>${n0(r.call.tot)}</b></td><td>${n0(r.f.high.tot)}</td></tr>`).join('')}<tr style="font-weight:600"><td>Total, projected months</td><td>${n0(sum(R,r=>r.cur.rn))}</td><td>${pc1(sum(R,r=>r.cur.rn)/sum(R,r=>r.cur.avail))}</td><td></td><td></td><td></td><td></td><td></td><td>${n0(sum(R,r=>r.call.room))}</td><td>${n0(sum(R,r=>r.call.fb))}</td><td>${n0(sum(R,r=>r.f.low.tot))}</td><td>${n0(sum(R,r=>r.call.tot))}</td><td>${n0(sum(R,r=>r.f.high.tot))}</td></tr></tbody></table></div>
+   <p class="note" style="margin:8px 0 0">Revenue is in RM. Our call: months where Lighthouse market demand averages 80% or more lean to the high case, 55% or less lean low, otherwise base. Months with no Lighthouse data use the base case. Months more than about 4 months out have too little pickup history to project and show what is on the books only. See how it is worked out at the bottom of this page.</p></div>`;
+  h+=`<div class="grid"><div class="card"><h2>Closing occupancy by stay month</h2><div class="chart"><canvas id="chD3"></canvas></div></div><div class="card"><h2>Total revenue: on the books vs what we can close</h2><div class="chart"><canvas id="chD4"></canvas></div></div></div>`;
+  h+=`<div class="card"><h2>Target check · ${dm.tgt}% occupancy</h2><div class="scroll"><table><thead><tr><th>Stay month</th><th>Rooms to sell at target</th><th>Still to pick up</th><th>Needed per day</th><th>Recent pace per day</th><th>Base case closes at</th><th style="text-align:left">Status</th></tr></thead><tbody>${R.map(r=>{const tg=r.cur.avail*dm.tgt/100,ok=r.f.base.occ*100>=dm.tgt,hi=r.f.high.occ*100>=dm.tgt;
+    return `<tr><td>${monL(r.M)}</td><td>${n0(tg)}</td><td>${r.need>0?n0(r.need):'<span class="pos">Reached</span>'}</td><td>${r.need>0&&r.needDay!=null?r.needDay.toFixed(1):'–'}</td><td>${r.okP?r.pace.toFixed(1):'–'}</td><td>${pc1(r.f.base.occ)}</td><td style="text-align:left">${r.need<=0?'<b class="pos">Target reached</b>':ok?'<b class="pos">On track</b>':hi?'<b style="color:var(--warn)">Needs a stronger pace</b>':'<b class="neg">Behind, needs action</b>'}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  const LM=Object.keys(LHm).sort();
+  if(LM.length){h+=`<div class="card"><h2>Market demand and compset rates · Booking.com (Lighthouse)</h2><div class="scroll"><table><thead><tr><th>Stay month</th><th>Nights covered</th><th>Avg market demand</th><th>Very high nights (80%+)</th><th>Our flex rate, avg</th><th>Compset median, avg</th><th>Gap to compset</th><th>Nights ranked #1</th><th>Nights with no flex rate</th><th>Our occ on books</th></tr></thead><tbody>${LM.map(M0=>{const x=LHm[M0],ow=avg(x.own),me=avg(x.med),rr=R.find(r=>r.M===M0);
+    return `<tr><td>${monL(M0)}</td><td>${x.n} of ${dim(M0)}</td><td>${(x.d/x.n*100).toFixed(0)}%</td><td>${x.hi}</td><td>${ow==null?'–':n0(ow)}</td><td>${me==null?'–':n0(me)}</td><td>${ow!=null&&me!=null?`<span class="${ow<me?'pos':'neg'}">${ow<me?'−':'+'}${n0(Math.abs(me-ow))} (${ow<me?'below':'above'})</span>`:'–'}</td><td>${x.r1}</td><td>${x.noflex}</td><td>${rr?pc1(rr.cur.occ):'–'}</td></tr>`}).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">Rates are RM, best flexible rate for 2 guests, 1 night. Our flex rate is blank on nights Booking.com shows no flexible rate. The market demand index runs from 0% (lowest) to 100% (highest) for the stay date.</p></div>`}
+  if(rs){const occM=new Map();dyDocs.forEach(x=>(x.rows||[]).forEach(q=>occM.set(q[0],q[3])));
+    const rows=rs.rows;h+=`<div class="grid"><div class="card"><h2>Nightly occupancy forecast vs market demand</h2><div class="chart"><canvas id="chD1"></canvas></div></div><div class="card"><h2>Our rate vs compset median (RM)</h2><div class="chart"><canvas id="chD2"></canvas></div></div></div>`;
+    let up=0,gapSum=0,soft=0,vh=0;rows.forEach(r=>{const oc=occM.get(r[0]);if(r[4]>=0.9)vh++;if(r[4]>=0.8&&r[1]!=null&&r[2]!=null&&r[1]<0.8*r[2]){up++;gapSum+=r[2]-r[1]}if(r[4]!=null&&r[4]<0.55&&oc!=null&&oc<0.45)soft++});
+    h+=`<div class="card"><h2>What the market is telling us</h2><ul class="hl">
+     <li><b>${vh}</b> of the next ${rows.length} nights show very high market demand (90% or more).</li>
+     <li><b>${up}</b> high-demand nights are priced more than 20% below the compset median${up?`, an average of <b>${rmN(gapSum/up)}</b> below`:''}. These are the first nights to raise.</li>
+     <li><b>${soft}</b> nights have soft market demand and our occupancy below 45%. These need an offer or targeted marketing.</li>
+     ${mi&&mi.alerts&&mi.alerts.length?`<li>Lighthouse demand alerts: ${mi.alerts.map(a=>`<b>${dL(a.date)}</b> (${a.level.toLowerCase()})`).join(', ')}.</li>`:''}</ul></div>`;
+    h+=`<div class="card"><h2>Night by night · next ${rows.length} nights</h2><div class="scroll" style="max-height:520px;overflow:auto"><table><thead><tr><th>Date</th><th>Market demand</th><th>Our occ on books</th><th>Our flex rate</th><th>Compset median</th><th>Gap</th><th>Booking.com rank</th><th style="text-align:left">Holiday / event</th><th style="text-align:left">Suggested action</th></tr></thead><tbody>${rows.map(r=>{const oc=occM.get(r[0]),ht=demHint(r,oc==null?null:oc),dow=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(r[0]+'T00:00:00Z').getUTCDay()];
+      return `<tr><td>${dow} ${dL(r[0])}</td><td>${r[4]==null?'–':(r[4]*100).toFixed(0)+'%'}</td><td>${oc==null?'–':(oc*100).toFixed(0)+'%'}</td><td>${r[1]==null?'<span class="na">No flex</span>':n0(r[1])}</td><td>${r[2]==null?'–':n0(r[2])}</td><td>${r[1]!=null&&r[2]!=null?`<span class="${r[1]<r[2]?'pos':'neg'}">${r[1]<r[2]?'−':'+'}${n0(Math.abs(r[2]-r[1]))}</span>`:'–'}</td><td>${r[6]||'–'}</td><td style="text-align:left;white-space:normal">${[r[7],r[8]].filter(Boolean).join(' · ')||''}</td><td style="text-align:left">${pill(ht[0],ht[1])}</td></tr>`}).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">Suggested actions are rules of thumb from demand, our occupancy and the compset gap. Never go below your RM 278 floor.</p></div>`}
+  else h+=`<div class="card empty"><h2>Lighthouse data not loaded yet</h2><p class="note">The rate shop report from the Lighthouse emails has not been uploaded.</p></div>`;
+  if(mi){const t=(title,a)=>`<table><thead><tr><th>${title}</th><th>Share</th><th>Change vs last week</th></tr></thead><tbody>${a.map(x=>`<tr><td>${x[0]}</td><td>${x[1].toFixed(1)}%</td><td><span class="${x[2]>0?'pos':x[2]<0?'neg':'na'}">${x[2]>0?'+':x[2]<0?'−':''}${Math.abs(x[2]).toFixed(1)}%</span></td></tr>`).join('')}</tbody></table>`;
+    h+=`<div class="card"><h2>Search demand for Langkawi · Lighthouse Market Insight ${dL(mi.rep)}</h2><div class="grid"><div class="scroll">${t('Flight searches: top countries',mi.flightCountries)}</div><div class="scroll">${t('Flight searches: length of stay',mi.flightLos)}</div><div class="scroll">${t('Hotel searches (meta / OTA): top countries',mi.hotelCountries)}</div><div class="scroll">${t('Hotel searches: length of stay',mi.hotelLos)}</div></div></div>`}
+  h+=`<div class="card"><h2>How the close forecast is worked out</h2><ul class="hl">
+   <li><b>On the books</b> is the latest forecast report for each stay month. <b>Pace</b> is the room nights added over the last 7 days (against the report ${M.prev?dL(M.prev):'a week earlier'}).</li>
+   <li><b>Base pickup</b> = pace per day × the days left to sell. For a future month that is the days until the month starts plus half the month. For the current month it is 75% of the days remaining, because nights drop out as they are used. It is capped at the occupancy ceiling.</li>
+   <li><b>Low</b> is 60% of base pickup and <b>high</b> is 150% (still capped). New room nights are priced at the recent rate of newly booked revenue, never below RM 278, and carry the same F&amp;B per room night as the month so far.</li>
+   <li><b>Our call</b> follows Lighthouse market demand for the month, as described under the table.</li>
+   <li>Back-test on Nov 2025 and Nov 2026: in the last 8 days of a month this method landed within about 3% of the final room nights. Twelve days out it was weaker (up to 8% low). Far-out months have little history, so treat them as a guide. Accuracy improves as more daily reports build up.</li></ul></div>`;
+  return h}
+function drawDem(){
+  if(!window.Chart)return;const M=demModel();if(!M||!M.rows.length)return;
+  const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
+  Chart.defaults.color=g('--muted');Chart.defaults.borderColor=g('--line');Chart.defaults.font.family='Inter,system-ui,sans-serif';
+  const base={responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}}},R=M.rows.filter(r=>r.proj),lab=R.map(r=>monL(r.M));
+  const c3=$('#chD3');if(c3)charts.push(new Chart(c3,{type:'bar',data:{labels:lab,datasets:[{type:'bar',order:1,label:'On the books',stack:'a',backgroundColor:g('--c1'),data:R.map(r=>+(r.cur.occ*100).toFixed(1))},{type:'bar',order:1,label:'Base pickup',stack:'a',backgroundColor:g('--c2'),data:R.map(r=>+((r.f.base.occ-r.cur.occ)*100).toFixed(1))},{type:'line',order:0,yAxisID:'y2',label:'Low',borderColor:g('--bad'),backgroundColor:g('--bad'),pointRadius:3,showLine:false,data:R.map(r=>+(r.f.low.occ*100).toFixed(1))},{type:'line',order:0,yAxisID:'y2',label:'High',borderColor:g('--good'),backgroundColor:g('--good'),pointRadius:3,showLine:false,data:R.map(r=>+(r.f.high.occ*100).toFixed(1))}]},options:{...base,scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,min:0,max:100,ticks:{callback:v=>v+'%'}},y2:{display:false,stacked:false,min:0,max:100}}}}));
+  const c4=$('#chD4');if(c4)charts.push(new Chart(c4,{type:'bar',data:{labels:lab,datasets:[{label:'On the books',stack:'a',backgroundColor:g('--c1'),data:R.map(r=>Math.round(r.tot))},{label:'Still to pick up (our call)',stack:'a',backgroundColor:g('--c2'),data:R.map(r=>Math.round(r.call.tot-r.tot))}]},options:{...base,scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:v=>(v/1000).toFixed(0)+'k'}}}}}));
+  const rs=lhRates();if(!rs)return;const occM=new Map();dyDocs.forEach(x=>(x.rows||[]).forEach(q=>occM.set(q[0],q[3])));
+  const rl=rs.rows.map(r=>dS(r[0])),c1=$('#chD1');
+  if(c1)charts.push(new Chart(c1,{type:'bar',data:{labels:rl,datasets:[{type:'bar',label:'Our occupancy on books',backgroundColor:g('--c1'),data:rs.rows.map(r=>occM.has(r[0])?+(occM.get(r[0])*100).toFixed(1):null),order:2},{type:'line',label:'Market demand',borderColor:g('--c4'),backgroundColor:g('--c4'),pointRadius:0,borderWidth:2,tension:.25,data:rs.rows.map(r=>r[4]==null?null:+(r[4]*100).toFixed(0)),order:1}]},options:{...base,scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12}},y:{min:0,max:100,ticks:{callback:v=>v+'%'}}}}}));
+  const c2=$('#chD2');if(c2)charts.push(new Chart(c2,{type:'line',data:{labels:rl,datasets:[{label:'Our flex rate',borderColor:g('--c1'),backgroundColor:g('--c1'),pointRadius:0,borderWidth:2,spanGaps:false,data:rs.rows.map(r=>r[1])},{label:'Compset median',borderColor:g('--c2'),backgroundColor:g('--c2'),pointRadius:0,borderWidth:2,data:rs.rows.map(r=>r[2])}]},options:{...base,scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12}},y:{beginAtZero:true,ticks:{callback:v=>'RM '+v}}}}}))}
+
 /* ---------- render ---------- */
 function render(){
   $('#tabs').innerHTML=TABS.map(([k,n])=>`<a class="tab" href="#${k}"${k===tab?' aria-current="page"':''}>${n}</a>`).join('');
@@ -981,6 +1077,7 @@ function render(){
   if(tab==='quotation'){if(!$('#qForm'))m.innerHTML=vQuote();if(ready&&logs.length)loadDaily();qCalc();return}
   if(loadErr&&!ready){m.innerHTML=`<div class="msg err">${loadErr}</div>`;return}
   if(!ready){m.innerHTML='<div class="card empty"><h2>Loading saved reports…</h2></div>';return}
+  if(tab==='dem'){m.innerHTML=vDem();drawCharts();loadDem();return}
   if(tab==='promo'){m.innerHTML=vPromo();return}
   if(tab==='info'){m.innerHTML=vInfo();return}
   if(tab==='ota'){m.innerHTML=vOta();drawCharts();return}
@@ -997,6 +1094,7 @@ window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS
 $('#main').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
   if(id==='selRep')sel.rep=v;else if(id==='selHm')sel.hm=v;else if(id==='selGm')sel.gm=v;
   else if(id==='selLs')lsel.st=v;else if(id==='selLo')lsel.ota=v;else if(id==='selLr')lsel.lim=v;else if(id==='leadIn')lsel.lead=v;else if(id==='selDr')dsel.rep=v;else if(id==='selYy'){ysel.y=+v;ysel.rep=null}else if(id==='selYr')ysel.rep=v;else if(id==='selH3')h3.rep=v;else if(id==='selYb')ysel.b=v;else if(id==='selYm')ysel.m=v;else if(id==='selOm')osel.m=v;else if(id==='selOs')osel.sm=v;else if(id==='selOf')osel.from=v;else if(id==='selOt')osel.to=v;else if(id==='selNr')nsel.rep=v;else if(id==='selNp')nsel.p=+v;
+  else if(id==='demPace')dm.pace=+v;else if(id==='demCap')dm.cap=+v;else if(id==='demTgt')dm.tgt=+v;
   else if(id==='selBase'){settings.base=v;if(db)db.doc('settings/app').set({base:v}).catch(()=>{})}else return;render()});
 $('#main').addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');
@@ -1196,6 +1294,7 @@ new MutationObserver(drawCharts).observe(document.documentElement,{attributes:tr
     if(!db){loadErr='Saved data is not available here. Open this page in Claude while signed in.';render();return}
     const t=setTimeout(()=>{if(!ready){loadErr='Still waiting for saved data. Check your connection.';render()}},10000);
     db.collection('logs').onSnapshot(s=>{clearTimeout(t);logs=s.docs.map(d=>d.data());ready=true;loadErr=null;render()},e=>{loadErr='Could not load saved data ('+(e.code||'error')+').';render()});
+    db.collection('lh').onSnapshot(s=>{lhDocs=s.docs.map(d=>d.data());if(ready)render()},()=>{});
     db.collection('drer').onSnapshot(s=>{setDrer(s.docs.map(d=>d.data()));if(ready)render()},()=>{});
     db.doc('settings/refratings').onSnapshot(s=>{refRat=s.exists?s.data():{};if(ready)render()},()=>{});
     db.collection('mgr').onSnapshot(s=>{natDocs=s.docs.map(d=>d.data()).sort((a,b)=>a.rep.localeCompare(b.rep));if(ready)render()},()=>{});

@@ -8,3 +8,10 @@ Steps:
 5. Same-date-last-year comparison: also ingest last year's forecasts for the same calendar date (folder DDMM(YYYY-1) in the 2025 archive on the same shared drive). Parsed ids look like 2025-12-04_2026-01; skip if logs already has that rep date.
 6. Then follow tools/REFRESH.md to republish the public view, app and GitHub copy.
 Notes: no guest names are stored; GIT is not shown; the DRER warning "month-to-date total does not match the year-to-date table" is normal.
+
+## Lighthouse (Gmail) – market demand and compset rates
+Used by the "📈 Demand & Close" tab. Source: Gmail (it@wingsbycroske.com) emails from reports@mylighthouse.com.
+1. "Morning Rateshopping Report - Wings by Croske Resort Langkawi" (daily ~07:10 MYT): attachment `..._bookingdotcom_bar_los1_2guests.xlsx`. Download it with the Gmail download_gmail_attachment tool.
+2. `python3 tools/lighthouse/parse_rates.py <xlsx> <report YYYY-MM-DD> out.json` then ArtifactData `set` collection `lh`, doc id `rs_<report date>` (report date = date the email arrived in Malaysia time).
+3. Weekly "N demand alerts: capture demand ..." email (Market Insight, Sundays): copy the alert days (date + level) and the four search tables (flight/hotel top countries and LOS) into doc `mi_<date>` with fields rep, kind:"mi", alerts, flightCountries, flightLos, hotelCountries, hotelLos (see existing doc mi_2026-11-30).
+4. The tab always uses the newest `rs_` and `mi_` docs. build_view.py needs `live/lh` and `live/daily` pulled (daily: only the newest report date is used).
