@@ -8,3 +8,10 @@ Public view: https://claude.ai/artifact/Ws8sRprh9rrjebRp33eS4Q ; App: https://cl
 5. Rebuild repo index.html = old head (up to <body>) + view2 body + service-worker script + </body></html>; update README "Last published:"; commit, push main
 6. Artifact publish: index11.html -> tracker url; view2.html -> public url; wings_app.html -> app url
 Skip republish if no doc changed since last stamp.
+
+## When the tracker data can't be saved to files (no ArtifactData out_dir)
+Rebuild live/ from the snapshot already in the repo's index.html plus today's new docs, then build as usual:
+1. Keep today's ingest.js output dir (drer.json, mgr.json, <id>.log.json, <id>.daily.json; run last-year forecasts through ingest.js too).
+2. Put today's Lighthouse docs as lh/rs_<date>.json (parse_rates.py output) and lh/mi_<date>.json, and any OTA doc changed today as ota/<id>.json, in a second dir.
+3. `python3 tools/merge_snap.py index.html work/live <ingest outdir> <second dir>` (logs count should equal the tracker's).
+4. Continue from step 2 above (build_view.py in work/, then rebuild index.html, README stamp, commit, push).

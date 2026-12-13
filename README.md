@@ -1,4 +1,4 @@
 # Wings Revenue App
 View-only revenue report for Wings by Croske Resort Langkawi, installable on a phone (Add to Home Screen).
 Data is a snapshot inside `index.html`; it is replaced whenever the report is refreshed.
-Last published: 13 Dec 2026 17:51
+Last published: 14 Dec 2026 07:33
