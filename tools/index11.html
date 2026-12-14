@@ -675,6 +675,14 @@ const M3={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,de
 const dDate=s=>{const m=/(\d{1,2})-([A-Za-z]{3})-(\d{2,4})/.exec(s||'');if(!m||!M3[m[2].toLowerCase()])return null;let y=+m[3];if(y<100)y+=2000;return y+'-'+String(M3[m[2].toLowerCase()]).padStart(2,'0')+'-'+m[1].padStart(2,'0')};
 const dDM=(s,rep)=>{const m=/^(\d{1,2})-([A-Za-z]{3})$/.exec(s||'');if(!m||!M3[m[2].toLowerCase()])return null;const mo=M3[m[2].toLowerCase()];let y=+rep.slice(0,4);const rm=+rep.slice(5,7);if(mo-rm>6)y--;else if(rm-mo>6)y++;return y+'-'+String(mo).padStart(2,'0')+'-'+m[1].padStart(2,'0')};
 const isDrer=L=>L.some(c=>/DAILY REVENUE AND EVENTS REPORT/.test(c.join(' ')));
+function fixYtd(kpi,rep,warn,mAvail){const y=kpi&&kpi.ytd,t=kpi&&kpi.today,m=kpi&&kpi.mtd;
+  if(!y||!y.occupied||(y.avail&&y.avail>y.occupied))return null;
+  const dom=+rep.slice(8,10),doy=Math.round((Date.UTC(+rep.slice(0,4),+rep.slice(5,7)-1,dom)-Date.UTC(+rep.slice(0,4),0,1))/864e5)+1;
+  let av=null,src='';if(mAvail&&mAvail>y.occupied){av=mAvail;src='the manager report'}else if(t&&t.avail&&m&&m.avail===t.avail*dom){av=t.avail*doy;src=t.avail+' rooms x '+doy+' days'}
+  if(!av){warn.push('year-to-date rooms available ('+y.avail+') is not more than rooms sold ('+y.occupied+') and could not be recalculated');return null}
+  const r2=v=>Math.round(v*100)/100,pr=y.avail;
+  warn.push('year-to-date rooms available printed as '+pr+' (rooms sold '+y.occupied+'); replaced with '+av+' from '+src);
+  y.availPrinted=pr;y.avail=av;y.occ=r2(y.occupied/av*100);if(y.soldCH!=null)y.occCH=r2(y.soldCH/av*100);if(y.rev!=null)y.revpar=r2(y.rev/av);return{printed:pr,avail:av,src}}
 function parseDrer(L){
   const T=L.map(c=>c.map(x=>x.trim()).filter(x=>x!==''));
   const find=(f,from=0)=>{for(let i=from;i<T.length;i++)if(f(T[i],i))return i;return -1};
@@ -687,6 +695,7 @@ function parseDrer(L){
   const kpi={};const ik=find(c=>c.includes('ACTUAL M-T-D'));
   if(ik>=0){const keys=['occ','occCH','occupied','soldCH','adr','adrCH','revpar','rev','avail'],cols=['today','mtd','bud','var','ytd'];
     keys.forEach((k,j)=>{const c=T[ik+1+j]||[];const v=c.slice(1).filter(x=>x!==c[0]).map(dNum);cols.forEach((col,q)=>{(kpi[col]=kpi[col]||{})[k]=v[q]==null?null:v[q]})})}
+  fixYtd(kpi,rep,warn);
   // next days
   const days=[];const ih=find(c=>/^DATE\b/.test(c[0]));
   if(ih>=0){const tok=/^[A-Za-z]{3} \d{1,2}-[A-Za-z]{3}-\d{2}$/;const ds=T[ih].filter(x=>tok.test(x)).map(dDate);
@@ -751,7 +760,11 @@ const dPct=(a,b)=>b?a/b*100:null;
 function ringSvg(p,sub,col){const r=42,c=2*Math.PI*r,pc=Math.max(0,Math.min(100,p||0));
   return `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${esc(sub)} ${p==null?'not available':p.toFixed(1)+'%'}"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c*pc/100} ${c}" transform="rotate(-90 50 50)"/><text x="50" y="50" text-anchor="middle" class="rv">${p==null?'–':p.toFixed(1)+'%'}</text><text x="50" y="65" text-anchor="middle" class="rl">${esc(sub)}</text></svg>`}
 const stat=(l,v)=>`<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+function dYtd(d){const k=JSON.parse(JSON.stringify(d.kpi||{})),y0=(d.kpi||{}).ytd||{};const mg=(typeof natDocs!=='undefined'&&natDocs||[]).find(x=>x.rep===d.rep);const ma=mg&&mg.st&&mg.st.avail?mg.st.avail[2]:null;
+  const f=fixYtd(k,d.rep,[],ma);let fx=null;if(f)fx={printed:y0.availPrinted!=null?y0.availPrinted:f.printed,avail:f.avail,src:f.src};else if(y0.availPrinted!=null)fx={printed:y0.availPrinted,avail:y0.avail,src:'the rooms available per day times the days so far this year'};
+  return{y:k.ytd||{},fx}}
 function dFlags(d){const n=[];
+  {const fx=dYtd(d).fx;if(fx)n.push(`The report prints year-to-date rooms available as ${n0(fx.printed)}, the same as rooms sold or less, so its year-to-date occupancy reads 100% and RevPAR equals ADR. This dashboard uses <b>${n0(fx.avail)}</b> rooms available (from ${fx.src}) and recalculates occupancy and RevPAR.`)}
   const tr=d.ytd.rows.find(r=>r.n==='TOTAL');
   if(tr){const s=dSum(tr.m);if(tr.t!=null&&Math.abs(s-tr.t)>1)n.push(`The report's year-to-date TOTAL column shows ${dRM2(tr.t)}, but its months add up to <b>${dRM2(s)}</b>. ${(()=>{const q=tr.m.findIndex(v=>v!=null&&Math.abs(v-(s-tr.t))<1);return q>=0?`The difference of ${dRM2(s-tr.t)} equals the ${MN[q]} column, so ${MN[q]} was probably left out of the sum (it is entered with an "RM" prefix, as text).`:`The difference is ${dRM2(s-tr.t)}.`})()} This dashboard uses the sum of the months.`)}
   const g=d.ytd.rows.find(r=>r.n==='No of Guest'),av=d.ytd.rows.find(r=>r.n==='Ave. Rev. per Guest');
@@ -763,7 +776,7 @@ function dFlags(d){const n=[];
 function vDrer(){
   if(!drerDocs.length)return '<div class="card empty"><h2>No DRER reports yet</h2><p class="note">Upload the Daily Revenue and Events Report (.pdf) with the button above, or drop it on this page. One report per day, each stored once.</p></div>';
   const reps=drerDocs.map(x=>x.rep),rep=dsel.rep&&reps.includes(dsel.rep)?dsel.rep:reps[reps.length-1],i=reps.indexOf(rep),d=drerDocs[i],pv=i>0?drerDocs[i-1]:null;
-  const k=d.kpi||{},t=k.today||{},mt=k.mtd||{},bu=k.bud||{},yt=k.ytd||{};
+  const k=d.kpi||{},t=k.today||{},mt=k.mtd||{},bu=k.bud||{},yt=dYtd(d).y;
   const tot=d.rev.find(r=>r.n==='TOTAL REVENUE')||{},rr=d.rev.find(r=>r.n==='Rooms Revenue')||{};
   const ytT=d.ytd.rows.find(r=>r.n==='TOTAL'),ytR=d.ytd.rows.find(r=>r.n==='Room'),ytG=d.ytd.rows.find(r=>r.n==='No of Guest');
   const ytTot=ytT?dSum(ytT.m):null,ytGu=ytG?dSum(ytG.m):null;
