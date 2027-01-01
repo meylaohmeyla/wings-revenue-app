@@ -158,7 +158,7 @@ const e=document.getElementById('nyLine');if(e)e.textContent=L[n%L.length];
 const pl=document.getElementById('nyPopLine');if(pl)pl.textContent=L[n%L.length]}catch(x){}})();
 </script>
 <style>
-#nyPop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 100%,rgba(60,20,110,.80),rgba(8,12,34,.92));opacity:0;animation:nyFade .5s ease forwards}
+#nyPop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 100%,rgba(60,20,110,.92),rgba(8,12,34,.97));opacity:0;animation:nyFade .5s ease forwards}
 #nyPop[hidden]{display:none}
 #nyPop canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .nyBox{position:relative;max-width:460px;width:100%;color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:26px 22px 20px;text-align:center;background:linear-gradient(135deg,rgba(124,58,237,.88),rgba(219,39,119,.85) 45%,rgba(245,158,11,.85));background-size:200% 200%;animation:nyPop .7s cubic-bezier(.2,1.3,.4,1) .2s both,nyGrad 8s ease infinite;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 60px rgba(0,0,0,.5),0 0 60px rgba(236,72,153,.35);backdrop-filter:blur(4px)}
@@ -174,14 +174,15 @@ const pl=document.getElementById('nyPopLine');if(pl)pl.textContent=L[n%L.length]
 .nyBox button{font:inherit;font-weight:700;padding:10px 22px;border-radius:999px;border:0;cursor:pointer;transition:transform .15s}
 .nyBox button:hover{transform:scale(1.05)}
 .nyBox #nyGo{background:#fff;color:#7c2a9a}
+.nyBox #nyPlay{background:#ffd34d;color:#5b1d6e}
 .nyBox #nySnd{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5)}
 @keyframes nyFade{to{opacity:1}}
 @keyframes nyPop{from{transform:scale(.5) translateY(40px);opacity:0}to{transform:none;opacity:1}}
 @keyframes nyGrad{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 @keyframes nyShine{to{background-position:250% 0}}
 @keyframes nyBounce{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-9px) rotate(10deg)}}
-@media (max-width:600px){#nyPop{align-items:flex-end;padding:12px 12px max(14px,env(safe-area-inset-bottom))}
-.nyBox{padding:14px 14px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(124,58,237,.78),rgba(219,39,119,.74) 45%,rgba(245,158,11,.74));backdrop-filter:none}
+@media (max-width:600px){#nyPop{align-items:center;padding:12px}
+.nyBox{padding:14px 14px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(124,58,237,.84),rgba(219,39,119,.8) 45%,rgba(245,158,11,.8));backdrop-filter:none}
 .nyBox .big{font-size:30px}.nyBox h2{font-size:17px;margin:2px 0 0}.nyBox .yr{font-size:32px;letter-spacing:3px;margin:0 0 2px}.nyBox .ms{font-size:12.5px;margin:0 0 6px}
 .nyBox #nyWish{min-height:42px;font-size:14px;margin:0 0 4px}.nyBox #nyPopLine{font-size:11.5px;margin:0 0 8px}.nyBox .hotel{font-size:10.5px;margin:0 0 10px}.nyBox .hint{display:none}}
 .nyBox .hint{font-size:11px;opacity:.8;margin:10px 0 0}
@@ -197,7 +198,7 @@ const pl=document.getElementById('nyPopLine');if(pl)pl.textContent=L[n%L.length]
     <p id="nyWish" aria-live="polite"></p>
     <p id="nyPopLine"></p>
     <div class="hotel">Wings by Croske Resort Langkawi</div>
-    <div class="row"><button type="button" id="nyGo">Let's go</button><button type="button" id="nySnd" aria-pressed="false">🔈 Sound on</button></div>
+    <div class="row"><button type="button" id="nyGo">Let's go</button><button type="button" id="nySnd" aria-pressed="false">🔈 Sound on</button><button type="button" id="nyPlay" hidden>🎆 Play fireworks</button></div>
     <div class="hint">✨ Tap the sky for more fireworks</div>
   </div>
 </div>
@@ -226,15 +227,14 @@ go.addEventListener('click',close);pop.addEventListener('click',e=>{if(e.target!
  if(on&&ctx)unlock();const r=cv.getBoundingClientRect();if(!running){running=true;t=Math.max(t,720);raf=requestAnimationFrame(loop)}
  burst(e.clientX-r.left,e.clientY-r.top,80,['ring','two','rainbow','heart'][Math.floor(Math.random()*4)])});document.addEventListener('keydown',key);
 setTimeout(close,45000);
-if(reduce)return;
 const c=cv.getContext('2d'),C=['#ff3d71','#ff9f1a','#ffe14d','#3ddc84','#27d3ff','#4f7dff','#b65cff','#ff5cd1','#ffffff','#ff6b3d','#7dffea','#c6ff3d'];
 let Wd=0,Ht=0;const dpr=Math.min(window.devicePixelRatio||1,2);function fit(){const r=cv.getBoundingClientRect();Wd=r.width;Ht=r.height;cv.width=Math.round(Wd*dpr);cv.height=Math.round(Ht*dpr);c.setTransform(dpr,0,0,dpr,0,0)}fit();
 const P=[],R=[];let ci=0;
-function burst(x,y,n,kind){const base=C[(ci++)%C.length],alt=C[(ci+4)%C.length],sp=3+Math.random()*3.5;
+function burst(x,y,n,kind){const base=C[(ci++)%C.length],alt=C[(ci+4)%C.length],sp=(3+Math.random()*3.5)*(Wd<600?.7:1);
  for(let i=0;i<n;i++){let a=Math.PI*2*i/n,v=sp*(kind==='ring'?1:.4+Math.random()*.8);if(kind==='heart'){const u=a;v=sp*.3;P.push({x,y,vx:v*16*Math.pow(Math.sin(u),3)/6,vy:-v*(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))/6,g:.04,l:80+Math.random()*30,a:1,col:base,s:2.2,tr:1});continue}
   P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.05,l:60+Math.random()*50,a:1,col:kind==='two'&&i%2?alt:(kind==='rainbow'?C[i%C.length]:base),s:1.8+Math.random()*2,tr:1})}
  P.push({x,y,vx:0,vy:0,g:0,l:8,a:1,col:'#fff',s:22,flash:1});boom();crackle()}
-function rocket(){const x=Wd*(.12+Math.random()*.76);R.push({x,y:Ht+6,vx:(Math.random()-.5)*1.2,vy:-(Ht*.017+Math.random()*3),ty:(()=>{if(Wd>=600)return Ht*(.16+Math.random()*.32);const bx=document.querySelector('#nyPop .nyBox').getBoundingClientRect(),lo=Ht*.07,hi=Math.max(lo+40,bx.top-70);return lo+Math.random()*(hi-lo)})(),col:C[(ci)%C.length],k:['ring','two','rainbow','heart','ring','rainbow'][Math.floor(Math.random()*6)]});if(on&&ctx)whistle()}
+function rocket(){const x=Wd*(.12+Math.random()*.76);R.push({x,y:Ht+6,vx:(Math.random()-.5)*1.2,vy:-(Ht*.017+Math.random()*3),ty:(()=>{if(Wd>=600)return Ht*(.16+Math.random()*.32);const bx=document.querySelector('#nyPop .nyBox').getBoundingClientRect(),lo=Ht*.07,hi=Math.max(lo+40,bx.top-40);return lo+Math.random()*(hi-lo)})(),col:C[(ci)%C.length],k:['ring','two','rainbow','heart','ring','rainbow'][Math.floor(Math.random()*6)]});if(on&&ctx)whistle()}
 function rain(){for(let i=0;i<110;i++)P.push({x:Math.random()*Wd,y:-10-Math.random()*Ht*.6,vx:(Math.random()-.5)*2,vy:1.5+Math.random()*3,g:.02,l:320,a:1,col:C[i%C.length],s:3+Math.random()*4,sq:1,rot:Math.random()*6})}
 function loop(){t++;c.globalCompositeOperation='destination-out';c.fillStyle='rgba(0,0,0,.22)';c.fillRect(0,0,Wd,Ht);c.globalCompositeOperation='lighter';
  if(t<600&&t%26===1)rocket();if(t===3||t===150||t===300)rain();if(t===20||t===110)rocket();
@@ -250,7 +250,11 @@ function loop(){t++;c.globalCompositeOperation='destination-out';c.fillStyle='rg
  c.globalAlpha=1;
  if(t<720||P.length||R.length)raf=requestAnimationFrame(loop);else running=false}
 function start(){t=0;if(!running){running=true;raf=requestAnimationFrame(loop)}}
-started=true;raf=requestAnimationFrame(loop);window.addEventListener('resize',fit);
+window.addEventListener('resize',fit);
+const pb=document.getElementById('nyPlay');
+function play(){if(pb)pb.hidden=true;started=true;running=true;t=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+if(pb)pb.addEventListener('click',play);
+if(reduce){if(pb)pb.hidden=false}else{started=true;raf=requestAnimationFrame(loop);setTimeout(()=>{if(t<5&&pb&&!pop.hidden)pb.hidden=false},1800)}
 }catch(x){}})();
 </script>
 
