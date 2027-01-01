@@ -154,7 +154,62 @@ const L=[
 "Thank you for the effort behind every number on this page. Let us make 2027 our best year yet."];
 const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kuala_Lumpur'}));
 const n=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5);
-const e=document.getElementById('nyLine');if(e)e.textContent=L[n%L.length]}catch(x){}})();
+const e=document.getElementById('nyLine');if(e)e.textContent=L[n%L.length];
+const pl=document.getElementById('nyPopLine');if(pl)pl.textContent=L[n%L.length]}catch(x){}})();
+</script>
+<style>
+#nyPop{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,18,32,.62);opacity:0;animation:nyFade .4s ease forwards}
+#nyPop[hidden]{display:none}
+#nyPop canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.nyBox{position:relative;max-width:440px;width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:28px 22px 22px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35);transform:scale(.6) translateY(30px);opacity:0;animation:nyPop .6s cubic-bezier(.2,1.3,.4,1) .15s forwards}
+.nyBox .big{font-size:48px;display:inline-block;animation:nyBounce 1.6s ease-in-out .8s infinite}
+.nyBox h2{margin:8px 0 2px;font-size:22px}
+.nyBox .yr{font-size:34px;font-weight:700;letter-spacing:2px;background:linear-gradient(90deg,#d99a1c,#e0566b,#7a5ce0,#1aa6b7);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 0 10px}
+.nyBox p{margin:0 0 16px;line-height:1.6}
+.nyBox button{font:inherit;font-weight:600;padding:10px 26px;border-radius:8px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+@keyframes nyFade{to{opacity:1}}
+@keyframes nyPop{to{transform:none;opacity:1}}
+@keyframes nyBounce{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-8px) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){#nyPop,.nyBox,.nyBox .big{animation:none;opacity:1;transform:none}}
+</style>
+<div id="nyPop" role="dialog" aria-modal="true" aria-labelledby="nyPopT" hidden>
+  <canvas id="nyCv" aria-hidden="true"></canvas>
+  <div class="nyBox">
+    <div class="big" aria-hidden="true">🎆</div>
+    <h2 id="nyPopT">Happy New Year</h2>
+    <div class="yr" aria-hidden="true">2027</div>
+    <p id="nyPopLine"></p>
+    <p class="note" style="margin-bottom:16px">Wings by Croske Resort Langkawi</p>
+    <button type="button" id="nyGo">Let's go</button>
+  </div>
+</div>
+<script>
+(function(){try{
+const pop=document.getElementById('nyPop'),cv=document.getElementById('nyCv'),go=document.getElementById('nyGo');
+if(!pop||!cv||!go)return;pop.hidden=false;go.focus();
+const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+let raf=0;
+function close(){cancelAnimationFrame(raf);pop.hidden=true;document.removeEventListener('keydown',key)}
+function key(e){if(e.key==='Escape'||e.key==='Enter')close()}
+go.addEventListener('click',close);pop.addEventListener('click',e=>{if(e.target===pop)close()});document.addEventListener('keydown',key);
+setTimeout(close,30000);
+if(reduce)return;
+const c=cv.getContext('2d'),C=['#f5b82e','#e0566b','#7a5ce0','#1aa6b7','#3fae6a','#ffffff'];
+let W=0,H=0;function fit(){const r=cv.getBoundingClientRect();W=cv.width=r.width;H=cv.height=r.height}fit();
+const P=[];function burst(x,y,n){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=2+Math.random()*5;P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,g:.09,l:70+Math.random()*50,a:1,col:C[i%C.length],s:2+Math.random()*3})}}
+function rain(){for(let i=0;i<70;i++)P.push({x:Math.random()*W,y:-10-Math.random()*H*.5,vx:(Math.random()-.5)*1.5,vy:1.5+Math.random()*3,g:.02,l:200,a:1,col:C[i%C.length],s:3+Math.random()*4,sq:1})}
+let t=0;
+function loop(){t++;c.clearRect(0,0,W,H);
+ if(t===10||t===40||t===75||t===115)burst(W*(.2+Math.random()*.6),H*(.2+Math.random()*.3),60);
+ if(t===1||t===90)rain();
+ for(let i=P.length-1;i>=0;i--){const p=P[i];p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.l--;if(p.l<30)p.a=p.l/30;
+  if(p.l<=0||p.y>H+20){P.splice(i,1);continue}
+  c.globalAlpha=Math.max(p.a,0);c.fillStyle=p.col;
+  if(p.sq)c.fillRect(p.x,p.y,p.s,p.s*1.6);else{c.beginPath();c.arc(p.x,p.y,p.s,0,6.283);c.fill()}}
+ c.globalAlpha=1;
+ if(t<400||P.length)raf=requestAnimationFrame(loop)}
+raf=requestAnimationFrame(loop);window.addEventListener('resize',fit);
+}catch(x){}})();
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
