@@ -736,7 +736,7 @@ function parseDrer(L){
   if(iy>=0){['Room','Breakfast','Banquet','Fins Rest.','Lobby Lounge','Pool Bar','Room Service','Cigar Lounge','Other Misc.','Convenience Store','TOTAL','No of Guest','Ave. Rev. per Guest'].forEach(l=>{const i=find(c=>c[0]===l,iy+1);if(i<0)return;
     const v=T[i].slice(1).map(dNum);const tot=v.pop();while(v.length<12)v.push(null);ytd.rows.push({n:l,m:v.slice(0,12),t:tot})})}
   // segments
-  const SEG=['Internet','Corporate','Government','Travel Trade','Direct (Walk-In)','Wings Website (Promo)','Intercompany','Group','Complimentary','House Use','Total'];
+  const SEG=['Internet','Corporate','Corporate (FIT)','Government','Government (FIT)','Travel Trade','Direct (Walk-In)','Wings Website (Promo)','Wings Website','Intercompany','Group','Complimentary','House Use','Total'];
   const seg=[];const isg=find(c=>c[0]==='MARKET SEGMENTATION REPORT');
   if(isg>=0)for(let i=isg+1;i<T.length;i++){const c=T[i];if(c[0]==='REVENUE FORECAST')break;if(SEG.includes(c[0])&&c.length>=12){const v=c.slice(1).map(dNum);
     seg.push({n:c[0],t:{occ:v[0],rn:v[1],adr:v[2],rev:v[3]},m:{rn:v[4],adr:v[5],rev:v[6]},y:{occ:v[7],rn:v[8],adr:v[9],rev:v[10]}})}}
