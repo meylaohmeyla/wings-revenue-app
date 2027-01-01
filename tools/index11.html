@@ -751,7 +751,7 @@ function parseDrer(L){
   return{doc:{rep,otb,kpi,days,groups,longstay,vip,show,events,promos,rates:{dates:rateDates,rows:rates},ratings,duty,mod,rev,ytd,seg,fc},warn}}
 
 /* ---------- DRER dashboard ---------- */
-const dsel={rep:null};let drerDocs=[];
+const dsel={rep:null,yr:null};let drerDocs=[];
 const ANCH=['2024-01-01','2025-01-01','2026-01-01'];let refDocs=[],refRat={};
 const setDrer=docs=>{docs=docs.slice().sort((a,b)=>a.rep.localeCompare(b.rep));drerDocs=docs.filter(d=>!ANCH.includes(d.rep));refDocs=docs.filter(d=>ANCH.includes(d.rep))};
 const dRM=v=>v==null?'–':'RM '+n0(v),dRM2=v=>v==null?'–':'RM '+n2(v),dN=v=>v==null?'–':n0(v),dP=v=>v==null?'–':v.toFixed(2)+'%';
@@ -784,6 +784,57 @@ function budCalc(d){
   const A={room:sr(['Room']),bf:sr(['Breakfast']),banq:sr(['Banquet']),outl:sr(['Fins Rest.','Lobby Lounge','Pool Bar','Room Service','Cigar Lounge']),other:sr(['Convenience Store','Other Misc.']),total:sr(['TOTAL'])};
   const bm=(k,i)=>BUD26[k][i]*(i===mi?fr:1),bd=k=>BUD26[k].slice(0,mi+1).reduce((a,v,i)=>a+v*(i===mi?fr:1),0);
   return {mi,fr,day,dim,A,bm,bd,ya:k=>A[k].slice(0,mi+1).reduce((a,b)=>a+b,0),fy:k=>BUD26[k].reduce((a,b)=>a+b,0)}}
+const PY25={nov:827713,dec:1566249}; /* room revenue of the Nov and Dec 2025 stay months, from the hotel statistics records */
+function dYrs(){return [...new Set(drerDocs.map(x=>x.rep.slice(0,4)).concat(['2026','2027']))].sort()}
+function dYr(){const ys=dYrs();if(dsel.yr&&ys.includes(dsel.yr))return dsel.yr;const have=ys.filter(y=>drerDocs.some(x=>x.rep.slice(0,4)===y));return have.length?have[have.length-1]:'2026'}
+function yDocs(){const y=dYr();return drerDocs.filter(x=>x.rep.slice(0,4)===y)}
+function vYrTabs(){const cur=dYr();return `<div class="tabs" role="tablist" aria-label="Report year" style="margin-bottom:10px">${dYrs().map(y=>`<button type="button" class="tab" role="tab" data-dyr="${y}" aria-current="${y===cur?'page':'false'}" aria-selected="${y===cur}">${y}${drerDocs.some(x=>x.rep.slice(0,4)===y)?'':' <span class="na">(no reports yet)</span>'}</button>`).join('')}</div>`}
+function r26(yd){
+  if(dYr()!=='2026'||!yd||!yd.length)return null;
+  const f=yd[yd.length-1];if(!f||!f.ytd)return null;
+  const rw=n=>(f.ytd.rows.find(r=>r.n===n)||{m:Array(12).fill(0)}).m.map(v=>v||0);
+  const T=rw('TOTAL'),Rm=rw('Room'),G=rw('No of Guest'),full=f.rep>='2026-12-31',last=full?11:+f.rep.slice(5,7)-1;
+  const fr=full?1:Math.min(1,+f.rep.slice(8,10)/new Date(2026,last+1,0).getDate());
+  const bf=(k,i)=>BUD26[k][i]*(i===last?fr:1);
+  return {f,T,Rm,G,FB:T.map((v,i)=>v-Rm[i]),full,last,bf,BT:T.map((_,i)=>bf('total',i)),BR:T.map((_,i)=>bf('room',i))}}
+function vReview26(yd){
+  const r=r26(yd);if(!r)return '';
+  const {f,T,Rm,G,FB,last,full,bf}=r,ix=[...Array(last+1).keys()],sum=a=>ix.reduce((x,i)=>x+a[i],0);
+  const sT=sum(T),sR=sum(Rm),sB=sum(r.BT),sBR=sum(r.BR),sG=sum(G),yt=f.kpi.ytd;
+  const rnB=ix.reduce((a,i)=>a+bf('rn',i),0),occB=yt.avail?rnB/yt.avail*100:null,adrB=rnB?sBR/rnB:null;
+  const pc=(a,b)=>b?a/b*100:null,pct=i=>pc(T[i],r.BT[i]);
+  const best=ix.reduce((a,i)=>T[i]>T[a]?i:a,0),worst=ix.reduce((a,i)=>T[i]<T[a]?i:a,0);
+  const band=(lo,hi)=>ix.filter(i=>pct(i)>=lo&&pct(i)<hi).map(i=>MN[i]).join(', ')||'none';
+  const bestG=ix.reduce((a,i)=>G[i]>G[a]?i:a,0);
+  const a25=drerDocs.find(x=>x.rep==='2025-11-24'),b26=drerDocs.find(x=>x.rep==='2026-11-24'),ka=a25&&a25.kpi&&a25.kpi.ytd,kb=b26&&b26.kpi&&b26.kpi.ytd;
+  const ch=(a,b)=>a?((b/a-1)*100):null,cs=v=>v==null?'–':(v>=0?'+':'')+v.toFixed(1)+'%';
+  let h=`<section class="pg" style="margin-top:18px"><h2 class="pgh"><span class="pgi">🏁</span><span class="pgt">2026 in review</span><span class="pgn">${full?'full year':'as at '+dL(f.rep)}</span></h2>
+   <div class="card"><h2>Key highlights</h2><ul class="hl">
+    <li><b>Revenue.</b> Total revenue ${dRM(sT)} against a budget of ${dRM(sB)}, which is ${pc(sT,sB).toFixed(1)}% of budget. Rooms brought in ${dRM(sR)} (${pc(sR,sBR).toFixed(1)}% of the room budget) and F&amp;B and other ${dRM(sT-sR)}, ${(pc(sT-sR,sT)).toFixed(1)}% of total revenue.</li>
+    <li><b>Volume, not rate.</b> Occupancy was ${yt.occ.toFixed(1)}% against a budget of ${occB==null?'–':occB.toFixed(1)}%, while ADR was ${dRM2(yt.adr)} against ${dRM2(adrB)} (${pc(yt.adr,adrB).toFixed(1)}% of budget). The shortfall to budget came from rooms sold, not from the rate achieved. RevPAR was ${dRM2(yt.revpar)}.</li>
+    <li><b>Best and weakest month.</b> ${MN[best]} was the strongest month at ${dRM(T[best])} (${pct(best).toFixed(0)}% of its budget). ${MN[worst]} was the weakest at ${dRM(T[worst])} (${pct(worst).toFixed(0)}% of budget).</li>
+    <li><b>Against budget, by month.</b> 90% or more: ${band(90,1e9)}. 70 to 89%: ${band(70,90)}. 50 to 69%: ${band(50,70)}. Under 50%: ${band(0,50)}.</li>
+    <li><b>Guests.</b> ${dN(sG)} guests, about ${dRM2(sT/sG)} of revenue per guest. ${MN[bestG]} was the busiest month with ${dN(G[bestG])} guests.</li>
+    ${full?`<li><b>Year-end.</b> December closed at ${dRM(T[11])} in total revenue, with room revenue of ${dRM(Rm[11])}, ${cs(ch(PY25.dec,Rm[11]))} on December 2025 (${dRM(PY25.dec)}). November room revenue was ${dRM(Rm[10])}, ${cs(ch(PY25.nov,Rm[10]))} on November 2025 (${dRM(PY25.nov)}).</li>`:''}
+   </ul></div>
+   <div class="card"><h2>Month by month</h2><div class="chart" style="height:300px"><canvas id="chD10" role="img" aria-label="Monthly total revenue in 2026 against budget"></canvas></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Month</th><th>Total revenue</th><th>Budget</th><th>% of budget</th><th>Room revenue</th><th>F&amp;B and other</th><th>Guests</th><th>Revenue per guest</th><th>vs previous month</th></tr></thead><tbody>
+    ${ix.map(i=>`<tr><td>${MN[i]}${i===last&&!full?' (to date)':''}</td><td>${n0(T[i])}</td><td>${n0(r.BT[i])}</td><td>${pct(i).toFixed(1)}%</td><td>${n0(Rm[i])}</td><td>${n0(FB[i])}</td><td>${n0(G[i])}</td><td>${G[i]?n2(T[i]/G[i]):'–'}</td><td>${i?cs(ch(T[i-1],T[i])):'<span class="na">–</span>'}</td></tr>`).join('')}
+    <tr class="tot"><td>${full?'2026':'Year to date'}</td><td>${n0(sT)}</td><td>${n0(sB)}</td><td>${pc(sT,sB).toFixed(1)}%</td><td>${n0(sR)}</td><td>${n0(sT-sR)}</td><td>${n0(sG)}</td><td>${sG?n2(sT/sG):'–'}</td><td></td></tr></tbody></table></div></div>`;
+  h+=`<div class="card"><h2>Year by year</h2>${ka&&kb?`<div class="scroll"><table><thead><tr><th>1 Jan to 24 Nov</th><th>2025</th><th>2026</th><th>Change</th></tr></thead><tbody>
+    <tr><td>Room revenue</td><td>${dRM(ka.rev)}</td><td>${dRM(kb.rev)}</td><td>${cs(ch(ka.rev,kb.rev))}</td></tr>
+    <tr><td>Rooms sold</td><td>${dN(ka.occupied)}</td><td>${dN(kb.occupied)}</td><td>${cs(ch(ka.occupied,kb.occupied))}</td></tr>
+    <tr><td>Occupancy</td><td>${ka.occ.toFixed(1)}%</td><td>${kb.occ.toFixed(1)}%</td><td>${dSgn(kb.occ-ka.occ,v=>v.toFixed(1)+' pts')}</td></tr>
+    <tr><td>ADR</td><td>${dRM2(ka.adr)}</td><td>${dRM2(kb.adr)}</td><td>${cs(ch(ka.adr,kb.adr))}</td></tr>
+    <tr><td>RevPAR</td><td>${dRM2(ka.revpar)}</td><td>${dRM2(kb.revpar)}</td><td>${cs(ch(ka.revpar,kb.revpar))}</td></tr></tbody></table></div>
+    <p class="note">Like for like over the same 328 days, taken from the 24 November report of each year. 2025 is compared to 24 November because that is the last 2025 report held. Rooms available were the same in both years, so the change in room revenue comes from rooms sold and rate.</p>`:'<p class="note" style="margin:0">The 24 November reports of 2025 and 2026 are needed for a like-for-like comparison.</p>'}
+    ${full?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Room revenue</th><th>2025</th><th>2026</th><th>Change</th></tr></thead><tbody><tr><td>November</td><td>${n0(PY25.nov)}</td><td>${n0(Rm[10])}</td><td>${cs(ch(PY25.nov,Rm[10]))}</td></tr><tr><td>December</td><td>${n0(PY25.dec)}</td><td>${n0(Rm[11])}</td><td>${cs(ch(PY25.dec,Rm[11]))}</td></tr></tbody></table></div><p class="note">November and December 2025 are from the hotel statistics records of each stay month. 2026 is from the year-to-date table of the ${dL(f.rep)} report.</p>`:''}</div>`;
+  h+=`<div class="card" style="text-align:center;padding:26px 18px;border:1px solid var(--line)"><div style="font-size:34px" aria-hidden="true">🎆</div><h2 style="margin:6px 0 10px">Farewell, 2026</h2>
+    <p style="max-width:60ch;margin:0 auto 10px;line-height:1.6">It was a year of two halves. It opened at or near budget, moved through a long and demanding stretch, and finished with ${['January','February','March','April','May','June','July','August','September','October','November','December'][best]} as the strongest month of the year.</p>
+    <p style="max-width:60ch;margin:0 auto 10px;line-height:1.6">Thank you to every colleague across Reservations, Front Office, Sales, F&amp;B, Housekeeping, Engineering and Finance who kept Wings by Croske Resort Langkawi welcoming guests through every month of it. The rate stayed close to budget, the guests kept coming, and the team carried the year.</p>
+    <p style="max-width:60ch;margin:0 auto 12px;line-height:1.6">Here is to 2027, with a fresh budget, a full house and more nights filled.</p>
+    <p class="note" style="margin:0">Reservation &amp; Revenue · Wings by Croske Resort Langkawi</p></div></section>`;
+  return h}
 function vBudYtd(d){
   const c=budCalc(d);if(!c)return '';
   const rows=[['Rooms','room'],['Breakfast','bf'],['Banquet','banq'],['F&B outlets','outl'],['Store and other','other'],['Total revenue','total']];
@@ -803,13 +854,15 @@ function vBudYtd(d){
    <p class="note">Budget from the WBC Budget 2026 workbook (BudgetFY2026 sheet). ${MN[c.mi]} is month to date: the budget is pro-rated to ${c.day} of ${c.dim} days. F&amp;B outlets are Fins, Lounge, Pool Bar, Room Service and Flyboys; store and other are the convenience store, laundry and miscellaneous.</p>${warn}</div>`}
 function vDrer(){
   if(!drerDocs.length)return '<div class="card empty"><h2>No DRER reports yet</h2><p class="note">Upload the Daily Revenue and Events Report (.pdf) with the button above, or drop it on this page. One report per day, each stored once.</p></div>';
-  const reps=drerDocs.map(x=>x.rep),rep=dsel.rep&&reps.includes(dsel.rep)?dsel.rep:reps[reps.length-1],i=reps.indexOf(rep),d=drerDocs[i],pv=i>0?drerDocs[i-1]:null;
+  const yd=yDocs(),tabsH=vYrTabs();
+  if(!yd.length)return tabsH+'<div class="card empty"><h2>No '+dYr()+' reports yet</h2><p class="note">Upload the first Daily Revenue and Events Report of '+dYr()+' with the button above, or drop it on this page. It will appear under this tab.</p></div>';
+  const reps=yd.map(x=>x.rep),rep=dsel.rep&&reps.includes(dsel.rep)?dsel.rep:reps[reps.length-1],i=reps.indexOf(rep),d=yd[i],pv=i>0?yd[i-1]:null;
   const k=d.kpi||{},t=k.today||{},mt=k.mtd||{},bu=k.bud||{},yt=dYtd(d).y;
   const tot=d.rev.find(r=>r.n==='TOTAL REVENUE')||{},rr=d.rev.find(r=>r.n==='Rooms Revenue')||{};
   const ytT=d.ytd.rows.find(r=>r.n==='TOTAL'),ytR=d.ytd.rows.find(r=>r.n==='Room'),ytG=d.ytd.rows.find(r=>r.n==='No of Guest');
   const ytTot=ytT?dSum(ytT.m):null,ytGu=ytG?dSum(ytG.m):null;
   const sameM=pv&&pv.rep.slice(0,7)===d.rep.slice(0,7);
-  let h=`<div class="bar"><label>Report date <select id="selDr">${[...reps].reverse().map(r=>`<option value="${r}"${r===rep?' selected':''}>${dL(r)}</option>`).join('')}</select></label>
+  let h=tabsH+`<div class="bar"><label>Report date <select id="selDr">${[...reps].reverse().map(r=>`<option value="${r}"${r===rep?' selected':''}>${dL(r)}</option>`).join('')}</select></label>
    <span>Daily Revenue and Events Report as at <b>${dL(d.rep)}</b>${d.otb?` · on the books as of <b>${dL(d.otb)}</b>`:''} · ${reps.length} report${reps.length>1?'s':''} stored</span></div>`;
   // today / MTD / YTD panels
   h+='<div class="band">';
@@ -873,13 +926,14 @@ function vDrer(){
     ${d.mod.length?`<p class="note" style="margin:8px 0 0">Manager on duty: ${d.mod.map(m=>esc(m.d)+' '+esc(m.n)).join(' · ')}</p>`:''}</div></div>`;
   if(d.promos.length)h+=`<div class="card"><details><summary><b>Hotel promotions</b> <span class="na">(${d.promos.length} lines)</span></summary><p class="note" style="margin-top:8px">${d.promos.map(esc).join('<br>')}</p></details></div>`;
   // trend
-  h+=`<div class="card"><h2>Daily trend by report date</h2>${drerDocs.length>1?`<div class="chart" style="height:260px"><canvas id="chD8" role="img" aria-label="Total revenue and occupancy for each report date"></canvas></div>`:'<p class="note" style="margin:0">One report stored so far. Upload each day\'s report and this chart shows daily total revenue and occupancy, and the tables above show the change since the previous report.</p>'}</div>`;
+  h+=`<div class="card"><h2>Daily trend by report date</h2>${yd.length>1?`<div class="chart" style="height:260px"><canvas id="chD8" role="img" aria-label="Total revenue and occupancy for each report date"></canvas></div>`:'<p class="note" style="margin:0">One report stored so far. Upload each day\'s report and this chart shows daily total revenue and occupancy, and the tables above show the change since the previous report.</p>'}</div>`;
   const fl=dFlags(d);
   h+=`<div class="card"><h2>Data checks on this report</h2>${fl.length?`<ul class="hl">${fl.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="note" style="margin:0">No inconsistencies found.</p>'}</div>`;
+  h+=vReview26(yd);
   return h}
 function drawDrer(){
-  if(!window.Chart||!drerDocs.length)return;
-  const reps=drerDocs.map(x=>x.rep),rep=dsel.rep&&reps.includes(dsel.rep)?dsel.rep:reps[reps.length-1],d=drerDocs[reps.indexOf(rep)];
+  const yd=yDocs();if(!window.Chart||!yd.length)return;
+  const reps=yd.map(x=>x.rep),rep=dsel.rep&&reps.includes(dsel.rep)?dsel.rep:reps[reps.length-1],d=yd[reps.indexOf(rep)];
   const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
   Chart.defaults.color=g('--muted');Chart.defaults.borderColor=g('--line');Chart.defaults.font.family='Inter,system-ui,sans-serif';
   const C=['--c1','--c2','--c3','--c4','--c5','--c6','--c7'].map(g),ctx=id=>$('#'+id),mk=(id,cfg)=>{const c=ctx(id);if(c)charts.push(new Chart(c,cfg))};
@@ -904,7 +958,8 @@ function drawDrer(){
   if(d.fc.rows.length){const nm={'Room Revenue':C[0],'F&B Revenue':C[1],'Other Revenue':C[6],'Event Revenue':C[3]};
     mk('chD7',{type:'bar',data:{labels:d.fc.months.map(m=>monL(m+'-01')),datasets:d.fc.rows.filter(r=>nm[r.n]).map(r=>({label:r.n.replace(' Revenue',''),data:r.v,backgroundColor:nm[r.n]}))},
       options:{...base,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,ticks:{callback:tick}}}}})}
-  if(drerDocs.length>1)mk('chD8',{data:{labels:drerDocs.map(x=>dS(x.rep)),datasets:[{type:'bar',label:'Total revenue (RM)',data:drerDocs.map(x=>(x.rev.find(r=>r.n==='TOTAL REVENUE')||{}).today),backgroundColor:C[0],borderRadius:2,maxBarThickness:70,yAxisID:'y'},{type:'line',label:'Occupancy %',data:drerDocs.map(x=>x.kpi&&x.kpi.today?x.kpi.today.occ:null),borderColor:C[1],backgroundColor:C[1],yAxisID:'y1',tension:.25}]},
+  {const r=r26(yd);if(r){const L=MN.slice(0,r.last+1);mk('chD10',{type:'bar',data:{labels:L,datasets:[{label:'Total revenue',data:r.T.slice(0,r.last+1),backgroundColor:C[0],borderRadius:2},{label:'Budget',data:r.BT.slice(0,r.last+1).map(Math.round),backgroundColor:C[6],borderRadius:2}]},options:{...base,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{callback:tick}}}}})}}
+  if(yd.length>1)mk('chD8',{data:{labels:yd.map(x=>dS(x.rep)),datasets:[{type:'bar',label:'Total revenue (RM)',data:yd.map(x=>(x.rev.find(r=>r.n==='TOTAL REVENUE')||{}).today),backgroundColor:C[0],borderRadius:2,maxBarThickness:70,yAxisID:'y'},{type:'line',label:'Occupancy %',data:yd.map(x=>x.kpi&&x.kpi.today?x.kpi.today.occ:null),borderColor:C[1],backgroundColor:C[1],yAxisID:'y1',tension:.25}]},
     options:{...base,plugins:{legend:{position:'bottom',labels:{boxWidth:12}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{callback:tick}},y1:{position:'right',min:0,max:100,grid:{display:false}}}}})}
 
 /* ---------- Nov, Dec, Jan over three years ---------- */
@@ -1145,6 +1200,7 @@ function render(){
   const R=reps();$('#status').textContent='Latest report '+dL(R[R.length-1])+' · '+R.length+' report date'+(R.length>1?'s':'')+' stored · RM';
   m.innerHTML={comparison:vComparison,year:vYear,history:vHistory,graphs:vGraphs,pickup:vPickup,reports:vReports}[tab]();
   drawCharts()}
+$('#main').addEventListener('click',e=>{const b=e.target.closest('[data-dyr]');if(b){dsel.yr=b.dataset.dyr;dsel.rep=null;render()}});
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.some(x=>x[0]===t)){tab=t;render()}});
 $('#main').addEventListener('change',e=>{const id=e.target.id,v=e.target.value;
   if(id==='selRep')sel.rep=v;else if(id==='selHm')sel.hm=v;else if(id==='selGm')sel.gm=v;
