@@ -904,14 +904,19 @@ function dFlags(d){const n=[];
   const k=d.kpi;if(k&&k.bud&&k.mtd&&k.bud.avail&&k.mtd.avail&&k.bud.avail!==k.mtd.avail)n.push(`The budget column covers ${n0(k.bud.avail)} rooms available, while actual month-to-date covers ${n0(k.mtd.avail)}. Variance to budget is therefore against the printed budget and is not pro-rated to date.`);
   return n}
 const BUD26={"rn": [5134.55, 4742.58, 3928.56, 5144.15, 5516.27, 5414.15, 5231.62, 5719.41, 5017.73, 4717.92, 5255.61, 5599.39], "room": [1548891.15, 1353748.39, 954022.36, 1315807.09, 1455819.42, 1463148.82, 1453067.47, 1634694.82, 1275736.65, 1241198.9, 1517720.85, 2049317.02], "bf": [269563.69, 248985.58, 206249.46, 270067.66, 289604.36, 284242.66, 274660.16, 300269.03, 263430.72, 247690.66, 275919.42, 293967.84], "banq": [115815.47, 93702.15, 71701.58, 122076.31, 135709.47, 134735.58, 167859.45, 168492.06, 168110.72, 169649.99, 178518.53, 184353.69], "outl": [118481.4, 215703.2, 169303.51, 137673.38, 155318.4, 160482.49, 163353.85, 188238.6, 174177.63, 172830.7, 203296.71, 228839.06], "other": [7562.51, 6395.09, 4736.49, 5673.58, 6707.56, 7336.92, 6975.16, 6892.37, 5458.08, 5667.68, 6832.89, 8514.42], "total": [2060314.21, 1918534.41, 1406013.4, 1851298.02, 2043159.21, 2049946.48, 2065916.09, 2298586.88, 1886913.8, 1837037.94, 2182288.4, 2764992.03]};
+const BUD27={"rn": [5057.0, 4672.0, 3889.0, 5105.0, 4547.0, 5122.0, 5207.0, 5467.0, 4755.0, 4310.0, 4540.0, 5359.0], "room": [1708065.12, 1736796.68, 1149528.64, 3617855.09, 1192133.6, 1175824.46, 1584003.47, 1469529.69, 1174058.88, 1080537.57, 1152182.18, 2205780.23], "bf": [252982.85, 241662.06, 198542.7, 256574.07, 227656.02, 265669.2, 268633.26, 276733.8, 244945.8, 219520.8, 225849.78, 279920.52], "banq": [110825.0, 111350.0, 62125.0, 286050.0, 124675.0, 113825.0, 127125.0, 135600.0, 132650.0, 124575.0, 143175.0, 148655.0], "outl": [386670.0, 434931.0, 325647.0, 917007.0, 303784.0, 333036.0, 400911.0, 429458.0, 274232.0, 269717.0, 311581.0, 621856.0], "other": [7065.0, 5062.9, 3769.6, 12993.28, 4593.9, 6195.6, 6683.4, 5605.69, 4488.3, 5652.25, 6682.6, 10047.2], "total": [2465607.97, 2529802.64, 1739612.94, 5090479.44, 1852842.52, 1894550.26, 2387356.13, 2316927.18, 1830374.98, 1700002.62, 1839470.56, 3266258.95]};
+const BUDS={2026:BUD26,2027:BUD27};
 function budCalc(d){
-  if(!d||!d.rep||+d.rep.slice(0,4)!==2026||!d.ytd)return null;
-  const mi=+d.rep.slice(5,7)-1,day=+d.rep.slice(8,10),dim=new Date(2026,mi+1,0).getDate(),fr=Math.min(1,day/dim);
+  if(!d||!d.rep||!d.ytd)return null;
+  const yr=+d.rep.slice(0,4),B=BUDS[yr];if(!B)return null;
+  const mi=+d.rep.slice(5,7)-1,day=+d.rep.slice(8,10),dim=new Date(yr,mi+1,0).getDate(),fr=Math.min(1,day/dim);
   const R=n=>d.ytd.rows.find(r=>r.n===n);
   const sr=ns=>{const a=Array(12).fill(0);ns.forEach(n=>{const r=R(n);if(r)r.m.forEach((v,i)=>{if(v!=null)a[i]+=v})});return a};
-  const A={room:sr(['Room']),bf:sr(['Breakfast']),banq:sr(['Banquet']),outl:sr(['Fins Rest.','Lobby Lounge','Pool Bar','Room Service','Cigar Lounge']),other:sr(['Convenience Store','Other Misc.']),total:sr(['TOTAL'])};
-  const bm=(k,i)=>BUD26[k][i]*(i===mi?fr:1),bd=k=>BUD26[k].slice(0,mi+1).reduce((a,v,i)=>a+v*(i===mi?fr:1),0);
-  return {mi,fr,day,dim,A,bm,bd,ya:k=>A[k].slice(0,mi+1).reduce((a,b)=>a+b,0),fy:k=>BUD26[k].reduce((a,b)=>a+b,0)}}
+  /* From 2027 the budget leaves Wings Lounge & Jazz (Lobby Lounge in the report) out of total revenue, so actuals do the same */
+  const exL=yr>=2027,lg=exL?sr(['Lobby Lounge']):Array(12).fill(0);
+  const A={room:sr(['Room']),bf:sr(['Breakfast']),banq:sr(['Banquet']),outl:sr(['Fins Rest.'].concat(exL?[]:['Lobby Lounge'],['Pool Bar','Room Service','Cigar Lounge'])),other:sr(['Convenience Store','Other Misc.']),total:sr(['TOTAL']).map((v,i)=>v-lg[i])};
+  const bm=(k,i)=>B[k][i]*(i===mi?fr:1),bd=k=>B[k].slice(0,mi+1).reduce((a,v,i)=>a+v*(i===mi?fr:1),0);
+  return {yr,B,exL,mi,fr,day,dim,A,bm,bd,ya:k=>A[k].slice(0,mi+1).reduce((a,b)=>a+b,0),fy:k=>B[k].reduce((a,b)=>a+b,0)}}
 const PY25={nov:827713,dec:1566249}; /* room revenue of the Nov and Dec 2025 stay months, from the hotel statistics records */
 function dYrs(){return [...new Set(drerDocs.map(x=>x.rep.slice(0,4)).concat(['2026','2027']))].sort()}
 function dYr(){const ys=dYrs();if(dsel.yr&&ys.includes(dsel.yr))return dsel.yr;const have=ys.filter(y=>drerDocs.some(x=>x.rep.slice(0,4)===y));return have.length?have[have.length-1]:'2026'}
@@ -966,20 +971,20 @@ function vReview26(yd){
 function vBudYtd(d){
   const c=budCalc(d);if(!c)return '';
   const rows=[['Rooms','room'],['Breakfast','bf'],['Banquet','banq'],['F&B outlets','outl'],['Store and other','other'],['Total revenue','total']];
-  const yt=dYtd(d).y,tA=c.ya('total'),tB=c.bd('total'),rnB=BUD26.rn.slice(0,c.mi+1).reduce((a,v,i)=>a+v*(i===c.mi?c.fr:1),0),adrB=rnB?c.bd('room')/rnB:null;
-  const pt=(d.rev.find(r=>r.n==='TOTAL REVENUE')||{}).bud,fm=BUD26.total[c.mi];
-  const warn=pt&&Math.abs(pt-fm)/fm>.02?`<p class="note">The budget printed in the daily report for ${MN[c.mi]} (${dRM(pt)} total) differs from the FY2026 budget sheet (${dRM(fm)}). This card uses the FY2026 budget sheet.</p>`:'';
-  return `<div class="card"><h2>Year to date vs FY2026 budget</h2>
+  const yt=dYtd(d).y,tA=c.ya('total'),tB=c.bd('total'),rnB=c.B.rn.slice(0,c.mi+1).reduce((a,v,i)=>a+v*(i===c.mi?c.fr:1),0),adrB=rnB?c.bd('room')/rnB:null;
+  const pt=(d.rev.find(r=>r.n==='TOTAL REVENUE')||{}).bud,fm=c.B.total[c.mi];
+  const warn=pt&&Math.abs(pt-fm)/fm>.02?`<p class="note">The budget printed in the daily report for ${MN[c.mi]} (${dRM(pt)} total) differs from the FY${c.yr} budget sheet (${dRM(fm)}). This card uses the FY${c.yr} budget sheet.</p>`:'';
+  return `<div class="card"><h2>Year to date vs FY${c.yr} budget</h2>
    <div class="big"><div class="l">Total revenue YTD</div><div class="v">${dRM(tA)}</div><div class="s">${dPct(tA,tB).toFixed(1)}% of the YTD budget of ${dRM(tB)} · ${dSgn(tA-tB,dRM)} · full-year budget ${dRM(c.fy('total'))} (${(tA/c.fy('total')*100).toFixed(1)}% achieved)</div></div>
    <div class="chips" style="margin:8px 0"><span class="chip">Rooms sold <b>${dN(yt.occupied)}</b> vs ${dN(Math.round(rnB))}</span><span class="chip">ADR <b>${dRM2(yt.adr)}</b> vs ${dRM2(adrB)}</span></div>
-   <div class="chart" style="height:290px"><canvas id="chD9" role="img" aria-label="Monthly total revenue against FY2026 budget"></canvas></div>
+   <div class="chart" style="height:290px"><canvas id="chD9" role="img" aria-label="Monthly total revenue against FY${c.yr} budget"></canvas></div>
    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Department</th><th>YTD actual</th><th>YTD budget</th><th>Variance</th><th>% of budget</th><th>Full-year budget</th></tr></thead><tbody>${rows.map(([n,k])=>{const a=c.ya(k),b=c.bd(k);return `<tr class="${k==='total'?'tot':''}"><td>${n}</td><td>${dRM(a)}</td><td>${dRM(b)}</td><td>${dSgn(a-b,dRM)}</td><td>${b?dPct(a,b).toFixed(1)+'%':'–'}</td><td>${dRM(c.fy(k))}</td></tr>`}).join('')}</tbody></table></div>
    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Total revenue</th>${MN.slice(0,c.mi+1).map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>
     <tr><td>Actual</td>${c.A.total.slice(0,c.mi+1).map(v=>`<td>${n0(v)}</td>`).join('')}</tr>
     <tr><td>Budget</td>${c.A.total.slice(0,c.mi+1).map((v,i)=>`<td>${n0(c.bm('total',i))}</td>`).join('')}</tr>
     <tr class="tot"><td>Variance</td>${c.A.total.slice(0,c.mi+1).map((v,i)=>`<td>${dSgn(v-c.bm('total',i),n0)}</td>`).join('')}</tr>
     <tr><td>% of budget</td>${c.A.total.slice(0,c.mi+1).map((v,i)=>`<td>${(v/c.bm('total',i)*100).toFixed(1)}%</td>`).join('')}</tr></tbody></table></div>
-   <p class="note">Budget from the WBC Budget 2026 workbook (BudgetFY2026 sheet). ${MN[c.mi]} is month to date: the budget is pro-rated to ${c.day} of ${c.dim} days. F&amp;B outlets are Fins, Lounge, Pool Bar, Room Service and Flyboys; store and other are the convenience store, laundry and miscellaneous.</p>${warn}</div>`}
+   <p class="note">${c.yr===2026?'Budget from the WBC Budget 2026 workbook (BudgetFY2026 sheet).':'Budget from the WBC 2027 Monthly Budget (full year RM 28,913,286.19).'} ${MN[c.mi]} is month to date: the budget is pro-rated to ${c.day} of ${c.dim} days. ${c.exL?'Wings Lounge &amp; Jazz is left out of total revenue, as in the budget. F&amp;B outlets are Fins, Pool Bar, Room Service and Flyboys;':'F&amp;B outlets are Fins, Lounge, Pool Bar, Room Service and Flyboys;'} store and other are the convenience store, laundry and miscellaneous.</p>${warn}</div>`}
 function vDrer(){
   if(!drerDocs.length)return '<div class="card empty"><h2>No DRER reports yet</h2><p class="note">Upload the Daily Revenue and Events Report (.pdf) with the button above, or drop it on this page. One report per day, each stored once.</p></div>';
   const yd=yDocs(),tabsH=vYrTabs();
