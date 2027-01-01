@@ -128,7 +128,34 @@ details summary{cursor:pointer}
   <div id="res" class="res" aria-live="polite"></div>
   <nav class="tabs" id="tabs" aria-label="Views"></nav>
   <main id="main"></main>
+  <section class="card" id="ny" aria-label="New year message" style="margin-top:16px;text-align:center;padding:22px 18px">
+    <div style="font-size:30px" aria-hidden="true">🎆</div>
+    <h2 style="margin:6px 0 8px;font-size:18px">Happy New Year 2027, Wings team</h2>
+    <p id="nyLine" style="max-width:62ch;margin:0 auto 8px;line-height:1.6"></p>
+    <p class="note" style="margin:0">Every room sold at the right rate, every guest who comes back: that is how our year is built.</p>
+  </section>
 </div>
+<script>
+(function(){try{
+const L=[
+"A new year is a clean forecast. Let us fill it one good day at a time.",
+"Small wins add up: one well-priced room tonight, one happy guest tomorrow.",
+"Sell the value, protect the rate, and let the numbers follow.",
+"Last year taught us a lot. This year we use it, and we go further.",
+"Great revenue starts with great service. Our guests feel the difference.",
+"Watch the pick-up, act early, stay calm. Consistency beats luck.",
+"Teamwork fills the house: reservations, front office, sales and kitchen, all pulling together.",
+"Every booking is a promise. Let us keep every one beautifully.",
+"Aim high in 2027. Budget is the start line, not the finish line.",
+"Good data gives us direction. Good people give us the result.",
+"Be the reason a guest says: we will be back.",
+"Langkawi is a place people dream of. Let us make their stay better than the dream.",
+"Progress, not perfection. A little better today than yesterday.",
+"Thank you for the effort behind every number on this page. Let us make 2027 our best year yet."];
+const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kuala_Lumpur'}));
+const n=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5);
+const e=document.getElementById('nyLine');if(e)e.textContent=L[n%L.length]}catch(x){}})();
+</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
