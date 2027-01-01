@@ -180,6 +180,11 @@ const pl=document.getElementById('nyPopLine');if(pl)pl.textContent=L[n%L.length]
 @keyframes nyGrad{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 @keyframes nyShine{to{background-position:250% 0}}
 @keyframes nyBounce{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-9px) rotate(10deg)}}
+@media (max-width:600px){#nyPop{align-items:flex-end;padding:12px 12px max(14px,env(safe-area-inset-bottom))}
+.nyBox{padding:14px 14px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(124,58,237,.78),rgba(219,39,119,.74) 45%,rgba(245,158,11,.74));backdrop-filter:none}
+.nyBox .big{font-size:30px}.nyBox h2{font-size:17px;margin:2px 0 0}.nyBox .yr{font-size:32px;letter-spacing:3px;margin:0 0 2px}.nyBox .ms{font-size:12.5px;margin:0 0 6px}
+.nyBox #nyWish{min-height:42px;font-size:14px;margin:0 0 4px}.nyBox #nyPopLine{font-size:11.5px;margin:0 0 8px}.nyBox .hotel{font-size:10.5px;margin:0 0 10px}.nyBox .hint{display:none}}
+.nyBox .hint{font-size:11px;opacity:.8;margin:10px 0 0}
 @media (prefers-reduced-motion:reduce){#nyPop,.nyBox,.nyBox .big,.nyBox .yr{animation:none;opacity:1;transform:none}}
 </style>
 <div id="nyPop" role="dialog" aria-modal="true" aria-labelledby="nyPopT" hidden>
@@ -193,6 +198,7 @@ const pl=document.getElementById('nyPopLine');if(pl)pl.textContent=L[n%L.length]
     <p id="nyPopLine"></p>
     <div class="hotel">Wings by Croske Resort Langkawi</div>
     <div class="row"><button type="button" id="nyGo">Let's go</button><button type="button" id="nySnd" aria-pressed="false">🔈 Sound on</button></div>
+    <div class="hint">✨ Tap the sky for more fireworks</div>
   </div>
 </div>
 <script>
@@ -203,29 +209,32 @@ const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').ma
 const W8=["Wishing you health, happiness and success all year long.","May every room be full and every guest leave smiling.","May your targets be beaten and your rates stay strong.","Wishing you good fortune, good teamwork and good days ahead.","May 2027 bring you peace, joy and wonderful surprises.","Here is to new goals, new wins and a bigger, brighter Wings.","Semoga tahun baharu ini penuh rezeki dan kejayaan untuk anda.","Thank you for your hard work. You make Wings shine."];
 let wi=0,wt=0;function showWish(){wish.classList.add('out');setTimeout(()=>{wish.textContent=W8[wi++%W8.length];wish.classList.remove('out')},400)}
 wish.textContent=W8[wi++];wt=setInterval(showWish,3600);
-let raf=0,ctx=null,on=false,master=null,t=0;
+let raf=0,ctx=null,on=false,master=null,t=0,running=true,started=false;
 function sfxInit(){if(ctx)return true;const A=window.AudioContext||window.webkitAudioContext;if(!A)return false;ctx=new A();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination);return true}
 function noise(dur,f0,f1,vol,type){const n=ctx.sampleRate*dur,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);const s=ctx.createBufferSource();s.buffer=b;const f=ctx.createBiquadFilter();f.type=type||'lowpass';f.frequency.setValueAtTime(f0,ctx.currentTime);f.frequency.exponentialRampToValueAtTime(f1,ctx.currentTime+dur);const g=ctx.createGain();g.gain.value=vol;s.connect(f);f.connect(g);g.connect(master);s.start()}
 function whistle(){const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type='sine';o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(1800,t+.5);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(master);o.start(t);o.stop(t+.5)}
 function boom(){if(!on||!ctx)return;noise(.9,1400,80,.9,'lowpass');noise(.25,6000,1500,.35,'highpass');const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(40,t+.35);g.gain.setValueAtTime(.6,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g);g.connect(master);o.start(t);o.stop(t+.45)}
 function crackle(){if(!on||!ctx)return;for(let i=0;i<5;i++)setTimeout(()=>on&&noise(.05,5000,2000,.25,'highpass'),60+Math.random()*500)}
 function chime(){if(!on||!ctx)return;[523.25,659.25,783.99,1046.5,1318.5].forEach((fr,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.13;o.type='triangle';o.frequency.value=fr;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g);g.connect(master);o.start(t);o.stop(t+1)})}
-function setSound(v){on=v;snd.textContent=v?'🔊 Sound off':'🔈 Sound on';snd.setAttribute('aria-pressed',String(v));if(v){if(!sfxInit()){on=false;snd.hidden=true;return}ctx.resume&&ctx.resume();chime();boom();t=Math.min(t,60)}}
+function setSound(v){on=v;snd.textContent=v?'🔊 Sound off':'🔈 Sound on';snd.setAttribute('aria-pressed',String(v));if(v){if(!sfxInit()){on=false;snd.hidden=true;return}unlock();chime();boom();if(started)start()}}
+function unlock(){try{if(ctx.state!=='running'&&ctx.resume)ctx.resume();const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0)}catch(x){}try{const a=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');a.setAttribute('playsinline','');const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{})}catch(x){}}
 snd.addEventListener('click',()=>setSound(!on));
 try{const A=window.AudioContext||window.webkitAudioContext;if(A&&navigator.userActivation&&navigator.userActivation.hasBeenActive)setSound(true)}catch(x){}
 function close(){cancelAnimationFrame(raf);clearInterval(wt);if(ctx)try{ctx.close()}catch(x){}pop.hidden=true;document.removeEventListener('keydown',key)}
 function key(e){if(e.key==='Escape'||e.key==='Enter')close()}
-go.addEventListener('click',close);pop.addEventListener('click',e=>{if(e.target===pop)close()});document.addEventListener('keydown',key);
+go.addEventListener('click',close);pop.addEventListener('click',e=>{if(e.target!==pop)return;if(!started){close();return}
+ if(on&&ctx)unlock();const r=cv.getBoundingClientRect();if(!running){running=true;t=Math.max(t,720);raf=requestAnimationFrame(loop)}
+ burst(e.clientX-r.left,e.clientY-r.top,80,['ring','two','rainbow','heart'][Math.floor(Math.random()*4)])});document.addEventListener('keydown',key);
 setTimeout(close,45000);
 if(reduce)return;
 const c=cv.getContext('2d'),C=['#ff3d71','#ff9f1a','#ffe14d','#3ddc84','#27d3ff','#4f7dff','#b65cff','#ff5cd1','#ffffff','#ff6b3d','#7dffea','#c6ff3d'];
-let Wd=0,Ht=0;function fit(){const r=cv.getBoundingClientRect();Wd=cv.width=r.width;Ht=cv.height=r.height}fit();
+let Wd=0,Ht=0;const dpr=Math.min(window.devicePixelRatio||1,2);function fit(){const r=cv.getBoundingClientRect();Wd=r.width;Ht=r.height;cv.width=Math.round(Wd*dpr);cv.height=Math.round(Ht*dpr);c.setTransform(dpr,0,0,dpr,0,0)}fit();
 const P=[],R=[];let ci=0;
 function burst(x,y,n,kind){const base=C[(ci++)%C.length],alt=C[(ci+4)%C.length],sp=3+Math.random()*3.5;
  for(let i=0;i<n;i++){let a=Math.PI*2*i/n,v=sp*(kind==='ring'?1:.4+Math.random()*.8);if(kind==='heart'){const u=a;v=sp*.3;P.push({x,y,vx:v*16*Math.pow(Math.sin(u),3)/6,vy:-v*(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))/6,g:.04,l:80+Math.random()*30,a:1,col:base,s:2.2,tr:1});continue}
   P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.05,l:60+Math.random()*50,a:1,col:kind==='two'&&i%2?alt:(kind==='rainbow'?C[i%C.length]:base),s:1.8+Math.random()*2,tr:1})}
  P.push({x,y,vx:0,vy:0,g:0,l:8,a:1,col:'#fff',s:22,flash:1});boom();crackle()}
-function rocket(){const x=Wd*(.12+Math.random()*.76);R.push({x,y:Ht+6,vx:(Math.random()-.5)*1.2,vy:-(Ht*.017+Math.random()*3),ty:Ht*(.16+Math.random()*.32),col:C[(ci)%C.length],k:['ring','two','rainbow','heart','ring','rainbow'][Math.floor(Math.random()*6)]});if(on&&ctx)whistle()}
+function rocket(){const x=Wd*(.12+Math.random()*.76);R.push({x,y:Ht+6,vx:(Math.random()-.5)*1.2,vy:-(Ht*.017+Math.random()*3),ty:(()=>{if(Wd>=600)return Ht*(.16+Math.random()*.32);const bx=document.querySelector('#nyPop .nyBox').getBoundingClientRect(),lo=Ht*.07,hi=Math.max(lo+40,bx.top-70);return lo+Math.random()*(hi-lo)})(),col:C[(ci)%C.length],k:['ring','two','rainbow','heart','ring','rainbow'][Math.floor(Math.random()*6)]});if(on&&ctx)whistle()}
 function rain(){for(let i=0;i<110;i++)P.push({x:Math.random()*Wd,y:-10-Math.random()*Ht*.6,vx:(Math.random()-.5)*2,vy:1.5+Math.random()*3,g:.02,l:320,a:1,col:C[i%C.length],s:3+Math.random()*4,sq:1,rot:Math.random()*6})}
 function loop(){t++;c.globalCompositeOperation='destination-out';c.fillStyle='rgba(0,0,0,.22)';c.fillRect(0,0,Wd,Ht);c.globalCompositeOperation='lighter';
  if(t<600&&t%26===1)rocket();if(t===3||t===150||t===300)rain();if(t===20||t===110)rocket();
@@ -239,8 +248,9 @@ function loop(){t++;c.globalCompositeOperation='destination-out';c.fillStyle='rg
   else if(p.sq){p.rot+=.1;c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.fillRect(-p.s/2,-p.s,p.s,p.s*1.8);c.restore()}
   else{c.beginPath();c.arc(p.x,p.y,p.s,0,6.283);c.fill()}}
  c.globalAlpha=1;
- if(t<720||P.length||R.length)raf=requestAnimationFrame(loop)}
-raf=requestAnimationFrame(loop);window.addEventListener('resize',fit);
+ if(t<720||P.length||R.length)raf=requestAnimationFrame(loop);else running=false}
+function start(){t=0;if(!running){running=true;raf=requestAnimationFrame(loop)}}
+started=true;raf=requestAnimationFrame(loop);window.addEventListener('resize',fit);
 }catch(x){}})();
 </script>
 
